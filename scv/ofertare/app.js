@@ -517,7 +517,7 @@ function normOf(it) {
   const T = normTarif(), key = it.den + "|" + it.um + "|" + (it.cod || "") + "|" + (it.cap0 || it.cap || "");
   if (TNM.c.has(key)) return TNM.c.get(key);
   let r = null, o = null; try { r = OF.priceItem({ den: it.den, um: it.um, cod: it.cod, cap: it.cap, cap0: it.cap0 }, T); } catch (e) { }
-  if (r && typeof r.id === "string" && r.id[0] === "n" && (r.lv <= 2 || (r.lv === 3 && !/preț general|socotit după/.test(r.why || "")))) { const x = NORME.items[+r.id.slice(1)]; if (x && (!r.fam || r.fam === x[4]) && r.p > 0) o = { ore: r.p, x, lv: r.lv, why: r.why }; }
+  if (r && typeof r.id === "string" && r.id[0] === "n" && (r.lv <= 2 || (r.lv === 3 && !/preț general|socotit după/.test(r.why || "")))) { const x = NORME.items[+r.id.slice(1)]; if (x && (!r.fam || r.fam === x[4]) && r.p > 0 && !(/^(fiting|proba)$/.test(x[4]) && /altă variantă/.test(r.why || ""))) o = { ore: r.p, x, lv: r.lv, why: r.why }; }   /* la fitinguri și la probe „varianta” schimbă lucrarea: un teu de PPR nu primește norma unui fiting de canalizare, nici proba de funcționare pe cea de presiune */
   TNM.c.set(key, o); return o;
 }
 /* Prețul din normă la tariful tău (lei pe om-zi, cel din „Firma mea”): ore × lei pe zi ÷ 8, adică același calcul ca la „Din câte faci pe zi” cu 1 om și 8/ore bucăți pe zi. */
