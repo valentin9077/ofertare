@@ -501,7 +501,7 @@ function matOf(it) {
   const ps = xs.map(x => x.pret); return { min: Math.min(...ps), max: Math.max(...ps), xs };
 }
 /* ---------- normele de deviz (Deviz 360 – Softmagazin, preluate pe 28.11.2026 cu acordul firmei): ore de om pe unitate, doar manopera ----------
-   norme.json: items = [simbol, denumire, um, ore, familie, mărime, variante, grupă]. Orele se potrivesc pe poziție la fel ca reperele de piață
+   Stau în documentul privat „norme” din contul tău (nu în site, care e public). items = [simbol, denumire, um, ore, familie, mărime, variante, grupă]. Orele se potrivesc pe poziție la fel ca reperele de piață
    (aceeași familie de lucrări, aceeași unitate, mărimea cea mai apropiată sau socotită între două mărimi); prețul = ore × tariful tău pe oră (lei pe om-zi ÷ 8). */
 let NORME = null, TNM = null;
 function normTarif() {
@@ -509,7 +509,7 @@ function normTarif() {
   ((NORME && NORME.items) || []).forEach((x, i) => { if (x && x[4] && +x[3] > 0) (Array.isArray(x[5]) ? x[5] : [x[5]]).forEach(z => S.push({ den: String(x[1] || ""), fam: x[4], sz: z, vars: x[6] || [], um: x[2], pret: +x[3], q: OF.QUAL.cat, lab: "normă", id: "n" + i })); });   // o normă dată pe un interval („3/4 - 1"”) se potrivește pe fiecare diametru din el
   TNM = { N: NORME, T: OF.buildTarif(S), c: new Map() }; return TNM.T;
 }
-/* Norma potrivită pentru o poziție: {ore, x (rândul din norme.json), lv, why} sau null. Doar din aceeași familie și cu mărimea găsită sau socotită (nivel ≤ 3).
+/* Norma potrivită pentru o poziție: {ore, x (rândul din documentul „norme”), lv, why} sau null. Doar din aceeași familie și cu mărimea găsită sau socotită (nivel ≤ 3).
    La „zeci m”, „sute m” orele ies deja pe unitatea poziției, ca prețul. Nu iau „preț general” (amestec de lucrări diferite)
    și nici o singură normă de altă mărime împinsă mai departe („socotit după”). */
 function normOf(it) {
@@ -1284,6 +1284,7 @@ function onRemote(path, data) {
     if (CUR && IDX.del && IDX.del[CUR]) { CUR = ""; st = null; closeOvl(); go("#/"); toast("Oferta a fost ștearsă de pe celălalt aparat."); return; } }
   else if (path === "firma") { const ix = idxOn(); FIRMA = data || {}; if (ix !== idxOn()) { TAR = null; PX = null; NX = null; } }
   else if (path === "hist") OF.HIST = data || {};
+  else if (path === "norme") { DOCS.norme = data; NORME = data && Array.isArray(data.items) ? data : null; TNM = null; }
   else if (path === "produse") { DOCS.produse = data; PDX = null; }
   else if (path === "ref" || path === "ref2") { DOCS[path] = data; REF = ((DOCS.ref && DOCS.ref.items) || []).concat(ref2Items()); TAR = null; PX = null; }
   else if (path === "catalog" && data && data.items) { catalog = data.items; nextCatId = Math.max(1, ...catalog.map(c => c.id || 0)) + 1; rebuildCat(); }
@@ -1305,13 +1306,12 @@ window.__of = { nrmOf: it => normOf(it), nrmN: () => (NORME ? NORME.items.length
     BASE_CAT = (DOCS.catalog0 && DOCS.catalog0.items) || [];
     catalog = (DOCS.catalog && DOCS.catalog.items) ? DOCS.catalog.items : BASE_CAT.map(x => Object.assign({}, x));
     nextCatId = Math.max(1, ...catalog.map(c => c.id || 0)) + 1;
-    FIRMA = DOCS.firma || {}; OF.HIST = DOCS.hist || {}; REF = ((DOCS.ref && DOCS.ref.items) || []).concat(ref2Items());
+    FIRMA = DOCS.firma || {}; OF.HIST = DOCS.hist || {}; NORME = DOCS.norme && Array.isArray(DOCS.norme.items) ? DOCS.norme : null; TNM = null; REF = ((DOCS.ref && DOCS.ref.items) || []).concat(ref2Items());
     IDX = DOCS.index && Array.isArray(DOCS.index.list) ? DOCS.index : { list: [] };
     Object.keys(DOCS).forEach(p => { if (p.indexOf("p/") === 0) DOCS[p] = normSt(DOCS[p]); });
     Object.keys(DOCS).forEach(p => { if (p.indexOf("p/") !== 0 || entry(p.slice(2))) return; if (IDX.del && IDX.del[p.slice(2)]) { delete DOCS[p]; store.remove(p).catch(() => { }); } else IDX.list.push({ id: p.slice(2), nume: nameOf(DOCS[p]), upd: "" }); });   // ce a fost șters (și n-a apucat să dispară de pe server) se șterge acum, nu se întoarce
     rebuildCat(); booted = true; store.start(); setSaved(""); route();
     fetch("nomen.json", { cache: "no-cache" }).then(x => x.ok ? x.json() : null).then(j => { NOMEN = j; NX = null; if (VIEW.name === "prices" && !isOpen()) render(); }).catch(() => { });
-    fetch("norme.json", { cache: "no-cache" }).then(x => x.ok ? x.json() : null).then(j => { if (j && Array.isArray(j.items)) { NORME = j; TNM = null; if (!isOpen()) render(); } }).catch(() => { });
     const piata = fetch("piata.json", { cache: "no-cache" }).then(x => x.ok ? x.json() : null).then(j => { PIATA = j; TAR = null; PX = null; if (VIEW.name === "prices" && !isOpen()) render(); }).catch(() => { });
     Promise.race([piata, new Promise(r => setTimeout(r, 4000))]).then(rematchAll); piata.then(() => { if (PIATA) rematchAll(); });
   } catch (e) { const m = String((e && e.message) || e); fail(/failed to fetch|networkerror|load failed|fără internet/i.test(m) ? "Nu am internet acum. Aplicația are nevoie de internet ca să pornească; ce ai scris și n-a apucat să se salveze e păstrat pe acest aparat și se trimite la următoarea pornire." : "Nu pot încărca datele: " + esc(m)); }
