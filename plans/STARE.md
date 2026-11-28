@@ -30,3 +30,9 @@
   La „Produse din listele tale” nu se mai arată prețul de material. Normele de deviz rămân sugestie lângă poziție. core.js neatins (MV tot 3). sw.js: scv-v20.
   Teste: core 40+44, condiții 5, plans/qa/ui_surse.py 28/28 (cu datele reale), ui_norme 0 erori, ui_flow/ui_cond/ui_xl/ui_chk/ui_fix cu SEED=<cont cu catalog> toate trecute.
   test_piata.js (7/9) și test_clasif.js (48/97) picau la fel și înainte de schimbare (teste vechi, rămase în urma datelor).
+- 28.11 seara – Două liste și preț din norma de deviz (ales de Valentin: „Prețurile mele + norme”, apoi „două: deviz și prețurile mele”):
+  „Prețurile mele” are doar două liste: Prețurile mele (puse de el + catalog + oferte vechi sigure, la un loc, pe familii) și Norme de deviz.
+  „Toate lucrările”, „De pus preț” și „Produse din listele tale” nu mai apar ca liste; lucrările/produsele cu preț sau cu normă se găsesc la căutare. Nimic șters din cont.
+  Preț pus singur: întâi prețurile lui; unde nu are niciunul și poziția are normă → ore × tarif (autoPrice/normFill, nivel 6 „din normă”, galben, de verificat). Doar cu tariful pus în „Firma mea”.
+  Ofertele în lucru: propunerea include și pozițiile fără preț care au acum normă (s.nk = normele văzute la ultima potrivire). Nu se schimbă nimic fără „Aplică”.
+  Teste: core 40+44, condiții 5, ui_surse 30/30 (cifrele ies la fel ca simularea separată /tmp/sim5.js), ui_norme fără erori, ui_flow/cond/xl/chk/fix cu și fără norme: toate trecute.
