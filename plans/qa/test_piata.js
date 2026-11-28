@@ -1,6 +1,6 @@
 /* T1: reperele de piață noi sunt folosite la prețuri (nivel „după piață”). */
 const OF = require("/home/claude/ofertare/docs/scv/ofertare/core.js");
-const P = require("/home/claude/ofertare/docs/scv/ofertare/piata.json");
+const P = require("/home/claude/ofertare/plans/arhiva/piata-2026-11-28.json")   /* arhivă: din 28.11.2026 aplicația nu mai folosește reperele de piață */;
 let ok = 0, bad = 0; const fail = []; const t = (n, c, info) => { if (c) ok++; else { bad++; fail.push(n + (info ? " → " + info : "")); } };
 const S = []; P.lista.forEach((p, i) => { const v = +p.eng || +p.tipic || (p.min && p.max ? (p.min + p.max) / 2 : 0); if (p.fam && v > 0) S.push({ den: p.lucrare, fam: p.fam, vars: p.vars, um: String(p.um || "").replace(/^lei\//, "").replace("m2", "mp"), pret: v, q: OF.QUAL.mkt, lab: "piață", id: "m" + i }); });
 const T = OF.buildTarif(S);

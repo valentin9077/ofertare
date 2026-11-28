@@ -23,3 +23,10 @@
   În plus: condiții vechi agățate după o schimbare pe versiunea veche nu se mai arată; „colțar” la profile de faianță/termometre nu mai e robinet; moloz rămâne ca înainte; dedurizare cu reper propriu; indicatorii ținuți minte pe ofertă (mai repede).
   Teste: core 44/44, piata 9/9, condiții 5/5, UI 7+9+8+5, compatibilitate 5/5, Excel 11/11, remedieri 9/9 – Chrome și WebKit, telefon și laptop. Corpus 2.696 texte: 40 de schimbări față de producție, toate corecte.
 - 16:05 Recenzia a doua și a treia: excluderile (centrală de detecție, panou fotovoltaic, colțar de faianță) mutate într-o verificare separată, doar lângă cuvântul cheie – cuvântul cheie rămâne primul, ca în producție. Test nou plans/qa/test_clasif.js: 41 de descrieri + tot corpusul comparat cu producția (23 de schimbări, toate aprobate). Verdict recenzent: „ship after one fix” → fix făcut. Toate testele trec (Chrome + WebKit, telefon + laptop). PUBLICAT.
+- 28.11 Prețuri doar verificate (cerut de Valentin): aplicația pune preț DOAR din prețurile lui – „Puse de mine”, „Catalogul meu” și ofertele vechi sigure (s = "s").
+  Scoase din prețuri și de pe ecran: reperele de piață și prețurile de material (piata.json → plans/arhiva/, nu se mai încarcă și nu se mai publică), bugetele de antreprenor (ref2.pts),
+  prețurile „de verificat” din situații vechi (ref, s = "p"; 509 rânduri). Documentele din cont (ref, ref2) NU au fost modificate: rândurile doar nu mai sunt citite.
+  Ofertele în lucru nu se schimbă singure: dacă au prețuri din sursele scoase, apare propunerea „N poziții au preț din surse neverificate” (isGone în app.js), cu „Vezi diferența” și „Aplică”.
+  La „Produse din listele tale” nu se mai arată prețul de material. Normele de deviz rămân sugestie lângă poziție. core.js neatins (MV tot 3). sw.js: scv-v20.
+  Teste: core 40+44, condiții 5, plans/qa/ui_surse.py 28/28 (cu datele reale), ui_norme 0 erori, ui_flow/ui_cond/ui_xl/ui_chk/ui_fix cu SEED=<cont cu catalog> toate trecute.
+  test_piata.js (7/9) și test_clasif.js (48/97) picau la fel și înainte de schimbare (teste vechi, rămase în urma datelor).

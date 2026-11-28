@@ -13,6 +13,7 @@ async def new_page(p, w=390, h=844, seed=None):
     async def sup(route): await route.fulfill(status=200, content_type="application/javascript", body=MOCK)
     await ctx.route("**/lib/vendor/supabase.js*", sup)
     await ctx.route("**/*supabase.co/**", lambda r: r.abort())
+    if seed is None and os.environ.get("SEED"): seed = json.load(open(os.environ["SEED"]))   # din 28.11.2026 prețurile vin doar din catalogul propriu: testele de flux au nevoie de un cont cu prețuri
     init = "localStorage.setItem('scv-me', JSON.stringify({id:'test-user',email:'test@scv.ro'}));"
     if seed: init += "if(!localStorage.getItem('mock-db'))localStorage.setItem('mock-db',"+json.dumps(json.dumps(seed))+");"
     await ctx.add_init_script(init)

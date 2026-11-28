@@ -40,7 +40,7 @@ async def main():
         await pg.screenshot(path="u2_pozitii.png", full_page=False)
         n_pos = await pg.locator(".pos").count(); chk("poziții afișate", n_pos > 0)
         n_sem = await pg.locator(".pos.s-ok,.pos.s-sig,.pos.s-est,.pos.s-no").count(); chk("semafor pe poziții", n_sem > 0)
-        n_mk = await pg.locator(".pos .mk").count(); chk("linie de piață pe unele poziții", n_mk > 0)
+        n_mk = await pg.locator(".pos .mk span", has_text="Piață:").count(); chk("nicio linie de piață pe poziții (reperele de piață au fost scoase pe 28.11.2026)", n_mk == 0)
         print("poziții:", n_pos, "cu semafor:", n_sem, "cu piață:", n_mk)
         chips = await pg.locator(".fl button").all_inner_texts(); print("filtre:", chips)
         if n_mk:
