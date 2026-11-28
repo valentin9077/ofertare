@@ -500,8 +500,38 @@ function matOf(it) {
   const dn = c.dn && c.dn[0], od = METRIC.test(c.fam) ? odOf(it.den) : null, xs = matIdx().filter(x => x.fam === c.fam && x.um === "m" && (od ? x.od === od : dn ? x.dn === dn : false)); if (!xs.length) return null;
   const ps = xs.map(x => x.pret); return { min: Math.min(...ps), max: Math.max(...ps), xs };
 }
+/* ---------- normele de deviz (Deviz 360 – Softmagazin, preluate pe 28.11.2026 cu acordul firmei): ore de om pe unitate, doar manopera ----------
+   Stau în documentul privat „norme” din contul tău (nu în site, care e public). items = [simbol, denumire, um, ore, familie, mărime, variante, grupă]. Orele se potrivesc pe poziție la fel ca reperele de piață
+   (aceeași familie de lucrări, aceeași unitate, mărimea cea mai apropiată sau socotită între două mărimi); prețul = ore × tariful tău pe oră (lei pe om-zi ÷ 8). */
+let NORME = null, TNM = null;
+function normTarif() {
+  if (TNM && TNM.N === NORME) return TNM.T; const S = [];
+  ((NORME && NORME.items) || []).forEach((x, i) => { if (x && x[4] && +x[3] > 0) (Array.isArray(x[5]) ? x[5] : [x[5]]).forEach(z => S.push({ den: String(x[1] || ""), fam: x[4], sz: z, vars: x[6] || [], um: x[2], pret: +x[3], q: OF.QUAL.cat, lab: "normă", id: "n" + i })); });   // o normă dată pe un interval („3/4 - 1"”) se potrivește pe fiecare diametru din el
+  TNM = { N: NORME, T: OF.buildTarif(S), c: new Map() }; return TNM.T;
+}
+/* Norma potrivită pentru o poziție: {ore, x (rândul din documentul „norme”), lv, why} sau null. Doar din aceeași familie și cu mărimea găsită sau socotită (nivel ≤ 3).
+   La „zeci m”, „sute m” orele ies deja pe unitatea poziției, ca prețul. Nu iau „preț general” (amestec de lucrări diferite)
+   și nici o singură normă de altă mărime împinsă mai departe („socotit după”). */
+function normOf(it) {
+  if (!NORME || !it || !String(it.den || "").trim()) return null;
+  const T = normTarif(), key = it.den + "|" + it.um + "|" + (it.cod || "") + "|" + (it.cap0 || it.cap || "");
+  if (TNM.c.has(key)) return TNM.c.get(key);
+  let r = null, o = null; try { r = OF.priceItem({ den: it.den, um: it.um, cod: it.cod, cap: it.cap, cap0: it.cap0 }, T); } catch (e) { }
+  if (r && typeof r.id === "string" && r.id[0] === "n" && (r.lv <= 2 || (r.lv === 3 && !/preț general|socotit după/.test(r.why || "")))) { const x = NORME.items[+r.id.slice(1)]; if (x && (!r.fam || r.fam === x[4]) && r.p > 0) o = { ore: r.p, x, lv: r.lv, why: r.why }; }
+  TNM.c.set(key, o); return o;
+}
+/* Prețul din normă la tariful tău (lei pe om-zi, cel din „Firma mea”): ore × lei pe zi ÷ 8, adică același calcul ca la „Din câte faci pe zi” cu 1 om și 8/ore bucăți pe zi. */
+const normLei = n => { const t = tarifFirma().tinta; return n && n.ore > 0 && t > 0 ? OF.prodPret(t, 1, 8 / n.ore) : 0; };
+const pePeZi = n => n && n.ore > 0 ? r2(8 / n.ore) : 0;
+/* Prețul care ajunge la client față de norma la tariful tău: sub (< 80%), la normă, peste (> 125%) */
+const normPos = (it, n) => { const L = normLei(n); if (!L || !(it.pret > 0)) return ""; const p = r2(it.pret * (1 + (+st.adaos || 0) / 100)), k = p / L; return k < 0.8 ? "sub" : k > 1.25 ? "peste" : "in"; };
+const NRM_T = { sub: "sub normă", in: "la normă", peste: "peste normă" };
+const normName = x => String(x[0] || "") + " · " + String(x[1] || "");
+function normFind(q) { const ws = OF.strip(q).split(/[^a-z0-9./"']+/).filter(w => w.length > 1); if (!ws.length || !NORME) return []; return NORME.items.map((x, i) => ({ x, i, s: OF.strip(x[0] + " " + x[1] + " " + (x[7] || "")) })).filter(e => ws.every(w => e.s.includes(w))).slice(0, 30); }
+const normBtn = e => { const n = { ore: +e.x[3], x: e.x }, L = normLei(n); return `<button data-a="pnrm" data-k="${e.i}"><p>${esc(e.x[1])}<small>normă ${esc(e.x[0])} · ${fq(n.ore)} ore de om / ${esc(umShow(OF.umFamily(e.x[2])))} · ${fq(pePeZi(n))} ${esc(umShow(OF.umFamily(e.x[2])))} pe zi de om</small></p><b>${L > 0 ? fmt(L) + " lei" : "—"}<small>/ ${esc(umShow(OF.umFamily(e.x[2])))}</small></b></button>`; };
 /* sub / în / peste piață, pe prețul care ajunge la client (cu adaosul) */
 const mktPos = (it, m) => { if (!m || !(it.pret > 0)) return ""; const p = r2(it.pret * (1 + (+st.adaos || 0) / 100)); return p < m.min * 0.98 ? "sub" : p > m.max * 1.02 ? "peste" : "in"; };
+const lunaZi = d => String(d || "").replace(/^(\d{4})-(\d{2})-(\d{2})$/, (x, y, m, z) => +z + "." + m + "." + y);
 const lunaAn = d => String(d || "").replace(/^(\d{4})-(\d{2})$/, (x, y, m) => ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."][+m - 1] + " " + y);
 const MKT_T = { sub: "sub piață", in: "în piață", peste: "peste piață" };
 const nSurse = n => n === 1 ? "o sursă" : n + " surse";
@@ -510,9 +540,11 @@ function posCard(it, cap) {
   const tg = (cls, inner) => `<button class="tag ${cls}" data-a="why" data-id="${it.id}" aria-label="De ce acest preț?">${inner}</button>`;
   const tag = s === "nu" ? '<span class="tag gy">nu ofertez</span>' : s === "ok" ? tg("ok", `${ic("check", 14, 2.8)}verificat`) : s === "est" ? tg("wr", lv >= 5 ? "după piață" : lv === 4 ? "estimat larg" : "estimat") : s === "sig" ? tg("in", esc(SRC[it.src] || "preț")) : "";
   const mk = m ? `<button class="mk" data-a="why" data-id="${it.id}"><span>Piață: ${fmt(m.min)}–${fmt(m.max)} lei/${esc(it.um)} · din ${nSurse(m.n)}</span>${mp ? `<b class="${mp}">${MKT_T[mp]}</b>` : ""}</button>` : "";
+  const nm = s === "nu" ? null : normOf(it), nL = normLei(nm), np = normPos(it, nm);
+  const nk = nm && nL > 0 ? `<button class="mk" data-a="why" data-id="${it.id}"><span>Normă: ${fq(nm.ore)} ore/${esc(it.um)} → ${fmt(nL)} lei/${esc(it.um)}</span>${np ? `<b class="${np}">${NRM_T[np]}</b>` : ""}</button>` : "";
   return `<div class="pos${s === "nu" ? " off" : ""} s-${s}" data-id="${it.id}"><div class="d" data-a="pexp">${esc(it.den)}</div><div class="m">${fq(it.cant)} ${esc(it.um)}${it.cod ? " · " + esc(it.cod) : ""}${cap ? " · " + esc(it.cap) : ""}${it.hid ? " · ascuns în fișier" : ""}</div>
 <div class="pr"><button class="p${it.pret > 0 && s !== "nu" ? "" : " z"}" data-a="pp" data-id="${it.id}">${s === "nu" ? "nu ofertez" : it.pret > 0 ? fmt(it.pret) + " lei/" + esc(it.um) : "pune preț"}</button>${tag}${it.lk && s !== "nu" ? `<span class="tag gy lk" title="Nu se schimbă la „Vreau alt total”">${ic("lock", 12, 2.4)}blocată</span>` : ""}<div class="t">${it.pret > 0 && s !== "nu" ? fmt(OF.total(it, st.adaos)) + " lei" : ""}</div></div>
-${mk}
+${mk}${nk}
 ${pb && s !== "nu" ? `<div class="nt">${ic("triangle-alert", 14, 2.2)} ${esc(pb)}</div>` : ""}
 ${(s === "est" || s === "sig") && it.src === "cat" && it.sugW ? `<div class="sgs${s === "sig" ? " q" : ""}">${esc(it.sugW)}${it.lab && it.sugW.indexOf(it.lab) < 0 ? " · " + esc(it.lab) : ""}${s === "est" ? `<br><button data-a="pok" data-id="${it.id}">E bun</button><button class="g" data-a="pp" data-id="${it.id}">Schimbă</button>` : ""}</div>` : ""}
 ${s === "no" ? `<div class="sgs q">Nu am un preț de la care să pornesc.<br><button class="g" data-a="pno" data-id="${it.id}">Nu ofertez</button></div>` : ""}
@@ -593,7 +625,8 @@ function prdFind(q) { const ws = OF.strip(q).split(/[^a-z0-9./"']+/).filter(w =>
 function priceRows() {
   const q = (VIEW.q || "").trim(), f = VIEW.f || (catalog.some(c => c.learned) ? "m" : "c"), lim = VIEW.lim || 50;
   let xs;
-  if (q.length > 1) xs = searchPrices(q, 80).map(e => ({ e })).concat(nomFind(q).map(n => ({ n }))).concat(prdFind(q).map(d => ({ d }))).concat(piataFind(q).map(p => ({ p })));
+  if (q.length > 1) xs = searchPrices(q, 80).map(e => ({ e })).concat(nomFind(q).map(n => ({ n }))).concat(prdFind(q).map(d => ({ d }))).concat(normFind(q).map(nd => ({ nd, g: "Norme de deviz (ore de om)" }))).concat(piataFind(q).map(p => ({ p })));
+  else if (f === "nd") xs = ((NORME && NORME.items) || []).map((x, i) => ({ nd: { x, i }, g: x[7] || "Altele" })).sort((a, b) => a.g.localeCompare(b.g, "ro") || String(a.nd.x[0]).localeCompare(String(b.nd.x[0]), "ro", { numeric: true }));
   else if (f === "d") { const sf = VIEW.sf || "all"; xs = prdRows().filter(e => sf === "all" || (sf === "mat" ? !!e.m : sf === "hand" ? e.hand : !e.fam)).map(d => ({ d })); }
   else if (f === "n" || f === "z") { xs = nomRows().filter(e => f === "n" || e.k === "z"); if (f === "z") xs = xs.slice().sort((a, b) => b.tier - a.tier); xs = xs.map(n => ({ n, g: f === "n" ? n.g : (n.tier === 3 ? "Apar des în listele de cantități" : n.tier === 2 ? "Apar uneori" : "Apar rar") }))
     .concat(prodRows().filter(e => f === "n" || e.k === "z").map(n => ({ n, g: n.g }))); }
@@ -602,14 +635,14 @@ function priceRows() {
   else { xs = priceIndex().filter(e => e.t === f); if (f !== "r") xs = xs.map(e => ({ e, g: OF.famLabel(e.fam).replace(/ \(.*$/, "") || "Altele" })).sort((a, b) => (a.g === "Altele") - (b.g === "Altele") || a.g.localeCompare(b.g, "ro") || a.e.den.localeCompare(b.e.den, "ro", { numeric: true })); else xs = xs.map(e => ({ e })); }
   if (!xs.length) return `<div class="emp">${q.length > 1 ? "Nu am găsit nimic pentru „" + esc(q) + "”." : f === "m" ? "<b>Aici se adună prețurile pe care le pui tu.</b>De fiecare dată când scrii un preț într-o ofertă, îl țin minte." : f === "z" ? "<b>Toate lucrările din catalog au un preț.</b>" : f === "d" ? "<b>Aici apar toate produsele din listele tale.</b>Apasă „Adaugă produse” și alege fișierul cu produsele (primit de la Claude) sau listele tale de cantități." : "Nimic aici."}</div>`;
   let lastG = null; const grp = x => x.g && x.g !== lastG ? (lastG = x.g, `</div><div class="prg">${esc(x.g)}</div><div class="prl">`) : "";
-  return '<div class="prl">' + xs.slice(0, lim).map(x => grp(x) + (x.mt ? `<button data-a="pmat" data-k="${x.mt.i}"><p>${esc(x.mt.den)}<small>${esc(x.mt.marca || "material")} · ${esc(((PIATA.msurse || [])[x.mt.s] || {}).titlu || "")}</small></p><b>${fmt(x.mt.pret)} lei<small>/ ${esc(x.mt.um)}</small></b></button>` : x.d ? prdBtn(x.d) : x.n ? nomBtn(x.n) : x.p
+  return '<div class="prl">' + xs.slice(0, lim).map(x => grp(x) + (x.nd ? normBtn(x.nd) : x.mt ? `<button data-a="pmat" data-k="${x.mt.i}"><p>${esc(x.mt.den)}<small>${esc(x.mt.marca || "material")} · ${esc(((PIATA.msurse || [])[x.mt.s] || {}).titlu || "")}</small></p><b>${fmt(x.mt.pret)} lei<small>/ ${esc(x.mt.um)}</small></b></button>` : x.d ? prdBtn(x.d) : x.n ? nomBtn(x.n) : x.p
     ? `<button data-a="ppia" data-k="${PIATA.lista.indexOf(x.p)}"><p>${esc(x.p.lucrare)}<small>reper de piață · ${esc(x.p.cat || "")}${x.p.dim ? " · " + esc(x.p.dim) : ""}</small></p><b>${fmt(x.p.min)}–${fmt(x.p.max)}<small>${esc(x.p.um || "")}</small></b></button>`
     : `<button data-a="${x.e.t === "r" ? "pref" : "pcat"}" data-k="${x.e.t === "r" ? x.e.ri : x.e.id}"><p>${esc(x.e.den)}<small>${esc(x.e.sub)}</small></p><b>${fmt(x.e.p)} lei<small>/ ${esc(x.e.um)}</small></b></button>`)).join("").replace('<div class="prl"></div>', "") + "</div>" + (xs.length > lim ? `<button class="more" data-a="prmore">Arată mai multe (din ${xs.length})</button>` : "");
 }
 function piataFind(q) { const ws = OF.strip(q).split(" ").filter(w => w.length > 1); return ((PIATA && PIATA.lista) || []).filter(p => { const s = OF.strip(p.lucrare + " " + (p.cat || "")); return ws.every(w => s.includes(w)); }).slice(0, 20); }
 function vPrices() {
   const nr = nomRows(), pr = nr.length ? prodRows() : [], nz = nr.filter(e => e.k === "z").length, pz = pr.filter(e => e.k === "z").length;
-  const pdr = prdRows(), n = { m: catalog.filter(c => c.learned).length, c: catalog.filter(c => !c.learned).length, r: REF.length, p: ((PIATA && PIATA.lista) || []).filter(p => p.min || p.max).length, mat: ((PIATA && PIATA.material) || []).length, n: nr.length + pr.length, z: nz + pz, d: pdr.length }, f = VIEW.f || (n.m ? "m" : "c");
+  const pdr = prdRows(), n = { m: catalog.filter(c => c.learned).length, c: catalog.filter(c => !c.learned).length, r: REF.length, p: ((PIATA && PIATA.lista) || []).filter(p => p.min || p.max).length, mat: ((PIATA && PIATA.material) || []).length, n: nr.length + pr.length, z: nz + pz, d: pdr.length, nd: ((NORME && NORME.items) || []).length }, f = VIEW.f || (n.m ? "m" : "c");
   const ne = nr.filter(e => e.k === "e").length;
   const ch = (k, t) => `<button data-a="prf" data-f="${k}" class="${f === k ? "on" : ""}">${t} · ${n[k]}</button>`;
   return `<div class="top"><div class="tt"><h1>Prețurile mele</h1></div>${stPill}</div><main>
@@ -617,7 +650,8 @@ function vPrices() {
 <button class="sec" data-a="plearn" id="bLearn" style="margin-top:10px">${ic("book-open", 18, 2.2)}Învață prețurile dintr-o ofertă veche</button>
 <p class="s" style="margin:12px 2px 0">Când aduci o listă, pornesc de la ${plural(n.m + n.c, "un preț al tău", "prețuri ale tale")}, apoi de la cele ${n.r} din ofertele tale vechi, și la urmă de la ${ref2Pts().length} repere din bugete de antreprenor și ${((PIATA && PIATA.lista) || []).filter(x => x.fam).length} de pe piață.</p>
 <div class="srch" style="margin-top:14px">${ic("search", 20, 2.2)}<input id="prq" data-i="prq" placeholder="Caută: calorifer, țeavă PPR 25, hidrant…" value="${esc(VIEW.q || "")}" autocomplete="off"></div>
-<div class="fl w">${ch("m", "Puse de mine")}${ch("c", "Catalogul meu")}${ch("r", "Din oferte vechi")}${ch("p", "Piață")}${n.mat ? ch("mat", "Materiale") : ""}${n.n ? ch("n", "Toate lucrările") + ch("z", "De pus preț") : ""}${ch("d", "Produse din listele tale")}</div>
+<div class="fl w">${ch("m", "Puse de mine")}${ch("c", "Catalogul meu")}${ch("r", "Din oferte vechi")}${ch("p", "Piață")}${n.mat ? ch("mat", "Materiale") : ""}${n.n ? ch("n", "Toate lucrările") + ch("z", "De pus preț") : ""}${ch("d", "Produse din listele tale")}${n.nd ? ch("nd", "Norme de deviz") : ""}</div>
+${f === "nd" ? `<p class="s" style="margin:10px 2px 0">Timpii de lucru din normele de deviz (Deviz 360, preluate pe ${esc(lunaZi(NORME.data))}): câte ore de om ia o unitate. Prețul e socotit la ${fmt(tarifFirma().tinta)} lei pe om-zi${tarifFirma().tintaSet ? " (tariful tău)" : " (costul tău; pune tariful în „Firma mea”)"}. În oferte apar lângă fiecare poziție care se potrivește.</p>` : ""}
 ${f === "d" ? (() => { const sf = VIEW.sf || "all", c2 = { all: pdr.length, mat: pdr.filter(e => e.m).length, hand: pdr.filter(e => e.hand).length, nr: pdr.filter(e => !e.fam).length }, b = (k, t) => `<button data-a="prsf" data-f="${k}" class="${sf === k ? "on" : ""}">${t} · ${fmt0(c2[k])}</button>`;
   return `<p class="s" style="margin:10px 2px 0">${pdr.length ? "Toate produsele din listele, ofertele și necesarele tale: " + fmt0(pdr.length) + ". Cele care apar în cele mai multe liste sunt primele. Apasă pe un produs ca să-i pui prețul de manoperă; la unele vezi și prețul de material de pe facturile tale." : "Încă nu ai produse aici."}</p>` + (pdr.length ? `<div class="fl w" style="margin-top:8px">${b("all", "Toate")}${b("mat", "Cu preț de material")}${b("hand", "Scrise de tine")}${b("nr", "Nerecunoscute")}</div>` : "") + `<button class="sec" data-a="prdadd" id="bPrdAdd" style="margin-top:10px">${ic("plus", 18, 2.4)}Adaugă produse (fișier sau liste)</button>`; })() : ""}
 ${n.n && (f === "n" || f === "z") ? `<p class="s" style="margin:10px 2px 0">Catalogul are ${plural(nr.length, "o lucrare", "lucrări")}: la ${nr.length - nz - ne} ai prețul tău, ${ne} sunt socotite sau estimate (de verificat), iar ${nz === 1 ? "una nu are" : nz + " nu au"} încă preț. Apasă pe o lucrare ca să-i pui prețul; îl folosesc apoi singură la toate listele.${pr.length ? " La sfârșit sunt și " + plural(pr.length, "un produs", "produse") + " din ofertele tale pe care încă nu le recunosc: le poți pune preț și lor." : ""}</p>` : ""}
@@ -780,6 +814,8 @@ ACT.why = el => {
     const r = m.ref, sur = (r.surse || []).slice(0, 6).map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.titlu || x.url)}</a>${x.tva ? " · " + esc(x.tva) : ""}</li>`).concat((r.surse || []).length > 6 ? [`<li>și încă ${(r.surse || []).length - 6}</li>`] : []);
     h += `<div class="wb"><small>Piața${r.data ? " · " + esc(lunaAn(r.data)) : ""}</small><b>${fmt(m.min)}–${fmt(m.max)} lei / ${esc(it.um)}</b><p>Tipic ${fmt(m.tipic)} lei · din ${nSurse(m.n)} · ${esc(r.sigur || "")}${r.tva && r.tva !== "neprecizat" ? " · " + esc(r.tva) : " · TVA nespecificat"}</p>${mp ? `<p class="mt ${mp}">Prețul tău (cu adaosul) e <b>${MKT_T[mp]}</b>.</p>` : ""}<p class="m">Reper: ${esc(r.lucrare)}</p>${r.nota ? `<p class="m">${esc(r.nota)}</p>` : ""}${sur.length ? li(sur) : ""}<p class="m">Prețurile publice sunt mai ales pentru persoane fizice și renovări; la lucrări mari folosește-le ca plafon de verificare.</p></div>`;
   } else h += `<div class="wb"><small>Piața</small><p>Nu am un reper de piață pentru lucrarea asta.</p></div>`;
+  { const n = s === "nu" ? null : normOf(it), L = normLei(n); if (n && L > 0) { const T = tarifFirma(), np = normPos(it, n), c = it.pret > 0 ? cliPu(it) : null, k = c && L ? c.p / L : 0;
+    h += `<div class="wb"><small>Norma de deviz (Deviz 360)</small><b>${fq(n.ore)} ore de om / ${esc(it.um)} → ${fmt(L)} lei / ${esc(it.um)}</b><p>Adică ${fq(pePeZi(n))} ${esc(it.um)} pe zi de om, la ${fmt(T.tinta)} lei pe om-zi${T.tintaSet ? " (tariful tău)" : " (costul tău, fără profit)"}.</p>${np ? `<p class="mt ${np}">Prețul pentru client e <b>${NRM_T[np]}</b>${k > 0 ? " (" + fp1(k * 100) + "% din normă)" : ""}.</p>` : ""}<p class="m">${esc(normName(n.x))}${n.lv === 3 ? " · normă apropiată (altă variantă sau mărime socotită între două norme)" : ""}</p><p class="m">Normele sunt timpii oficiali de lucru din devize. Pe șantiere grele sau la înălțime lucrul merge mai încet.</p></div>`; } }
   const mt = matOf(it);
   if (mt) { const ss = [...new Set(mt.xs.map(x => ((PIATA.msurse || [])[x.s] || {}).titlu).filter(Boolean))]; h += `<div class="wb"><small>Material, orientativ (cu TVA)</small><b>${fmt(mt.min)}${mt.max > mt.min ? "–" + fmt(mt.max) : ""} lei / m</b><p>${plural(mt.xs.length, "un produs", "produse")}${[...new Set(mt.xs.map(x => x.marca).filter(Boolean))].length ? ": " + esc([...new Set(mt.xs.map(x => x.marca).filter(Boolean))].join(", ")) : ""} · nov. 2026</p><p class="m">${esc(ss.join(" · "))}. Prețul diferă mult după marcă; fără TVA: împarte la 1,21.</p></div>`; }
   { const z = s !== "nu" && it.pret > 0 ? pzOf(it) : null; if (z) { const zp = OF.prodPret(z.t, z.o, z.q), c = cliPu(it), ph = r2(c.p * z.q / (z.o * 8));
@@ -799,7 +835,7 @@ let PP = null;
 ACT.pp = el => {
   const it = itemOf(el.dataset.id), k = OF.keyOf(it.den), f = umK(it.um), same = st.items.filter(o => o !== it && OF.keyOf(o.den) === k && umK(o.um) === f && !(o.src === "manual" && o.pret > 0)).length;
   PP = { id: it.id, same }; const caps = st.rows.filter(r => r.k === "c");
-  sheet(h3("Preț") + `<p class="s">${esc(it.den.length > 140 ? it.den.slice(0, 140) + "…" : it.den)}</p><div class="r3"><div>` + fld("ppP", "Preț (lei / " + esc(it.um) + ")", edn(it.pret), { n: 1, af: 1 }) + "</div><div>" + fld("ppQ", "Cantitate", edn(it.cant), { n: 1 }) + "</div></div>" + pzBlock("ppP", it.um, pzOf(it), ((m => m ? m.max : 0)(mktOf(it)))) +
+  sheet(h3("Preț") + `<p class="s">${esc(it.den.length > 140 ? it.den.slice(0, 140) + "…" : it.den)}</p><div class="r3"><div>` + fld("ppP", "Preț (lei / " + esc(it.um) + ")", edn(it.pret), { n: 1, af: 1 }) + "</div><div>" + fld("ppQ", "Cantitate", edn(it.cant), { n: 1 }) + "</div></div>" + pzBlock("ppP", it.um, pzOf(it), ((m => m ? m.max : 0)(mktOf(it)))) + nrmHint(it) +
     (same ? sw("ppSame", "La fel la celelalte " + same + " cu aceeași denumire", true) : "") + sw("ppKeep", "Ține minte prețul pentru data viitoare", true) +
     sw("ppLk", "Blocată: nu se schimbă la „Vreau alt total”", !!it.lk) +
     `<label class="lb" for="ppCap">Capitol</label><select class="inp" id="ppCap">${caps.map(r => `<option value="${esc(r.cap)}" ${r.cap === it.cap ? "selected" : ""}>${esc(r.den)}</option>`).join("")}</select>
@@ -1130,6 +1166,11 @@ INP.pz = () => pzCalc();
 ACT.pzuse = () => { const p = pzCalc(); if (!(p > 0)) return; const f = $("#" + PZ.tgt); if (f) { f.value = edn(p); f.dispatchEvent(new Event("input", { bubbles: true })); } PZ.used = p; const e = $("#pzOut"); if (e) e.innerHTML += `<br><b>Am pus prețul: ${fmt(p)} lei.</b> Apasă „Gata” ca să-l ții minte.`; };
 /* la salvare: ce a ieșit din „câte faci pe zi” rămâne lângă preț; dacă ai schimbat prețul de mână după aceea, nu mai e „din productivitate” */
 function pzPut(o, p) { if (PZ && PZ.used > 0 && Math.abs(PZ.used - p) < 0.005 && PZ.o > 0 && PZ.q > 0) o.pz = { o: PZ.o, q: PZ.q, t: PZ.t }; else if (o.pz && Math.abs(OF.prodPret(o.pz.t, o.pz.o, o.pz.q) - p) >= 0.005) delete o.pz; }
+/* în fișa „Preț”: norma de deviz a poziției, cu un buton care pune prețul prin „Din câte faci pe zi” (1 om, 8 ÷ ore bucăți pe zi, tariful tău) */
+function nrmHint(it) { const n = normOf(it), L = normLei(n); if (!n || !(L > 0)) return ""; NH = n;
+  return `<div class="wb nrm"><small>Norma de deviz</small><b>${fq(n.ore)} ore de om / ${esc(it.um)} → ${fmt(L)} lei</b><p>${fq(pePeZi(n))} ${esc(it.um)} pe zi de om · ${esc(String(n.x[0] || ""))}</p><button class="sec" data-a="nrmuse">${ic("calculator", 16, 2.2)}Folosește prețul din normă</button></div>`; }
+let NH = null;
+ACT.nrmuse = () => { if (!NH || !PZ) return; const T = tarifFirma(), b = $("#pzBox"); if (!b) return; b.innerHTML = pzInner({ o: 1, q: pePeZi(NH), t: T.tinta }); b.hidden = false; const o = $("#pzOpen"); if (o) o.remove(); pzWire(); ACT.pzuse(); };
 let PE = null;
 function priceSheet(c) { PE = c ? c.id : 0; const h = (c && c.h) || []; sheet(h3(c ? "Preț" : "Preț nou") + fld("eDen", "Lucrarea", c ? c.den : "", { af: !c }) + '<div class="r3"><div>' + fld("eP", "Preț (lei)", c ? edn(c.pret) : "", { n: 1 }) + '</div><div class="um">' + fld("eUm", "UM", c ? c.um : "buc", {}) + "</div></div>" + pzBlock("eP", c ? c.um : "buc", c && c.pz) + (c && c.pz ? `<p class="s" style="margin-top:10px">Prețul tău e ${esc(pzTxt(c.pz, c.um))}.</p>` : "") + (c && c.desc ? `<p class="s" style="margin-top:10px">${esc(c.desc)}</p>` : "") + (h.length ? `<p class="s" style="margin-top:10px">Ultimele prețuri puse: ${h.map(x => fmt(x.p) + " lei (" + String(x.d).split("-").reverse().join(".") + (x.o ? ", " + esc(x.o) : "") + ")").join(" · ")}</p>` : "") + (c ? `<div class="minis"><button class="r" data-a="edel">${ic("trash-2", 16, 2.2)}Șterge prețul</button></div>` : "") + '<button class="pri" data-a="esave" data-ok="1">Gata</button>'); pzWire(); }
 ACT.pnew = () => priceSheet(null);
@@ -1160,6 +1201,8 @@ $("#fProd").addEventListener("change", async ev => {
 /* o lucrare din catalog: îi pui prețul tău (sau îl accepți pe cel propus) */
 let NE = null;
 ACT.pnom = el => nomSheet(nomRows()[+el.dataset.k]);
+ACT.pnrm = el => { const x = NORME && NORME.items[+el.dataset.k]; if (!x) return; const n = { ore: +x[3], x }, L = normLei(n), u = umShow(OF.umFamily(x[2])), T = tarifFirma();
+  sheet(h3("Normă de deviz") + `<p style="font-weight:700;margin:6px 0 0">${esc(x[1])}</p><div class="tl" style="margin-top:10px"><span>Simbol</span><b>${esc(x[0])}</b></div><div class="tl"><span>Ore de om</span><b>${fq(n.ore)} / ${esc(u)}</b></div><div class="tl"><span>Pe zi de om</span><b>${fq(pePeZi(n))} ${esc(u)}</b></div><div class="tl"><span>La ${fmt(T.tinta)} lei pe om-zi</span><b>${L > 0 ? fmt(L) + " lei / " + esc(u) : "—"}</b></div><p class="s" style="margin-top:10px">Doar manopera. Sursa: ${esc(NORME.sursa || "Deviz 360")}. Nu se pune singură în ofertă: apare ca reper lângă poziție și o poți folosi din fișa „Preț”.</p><button class="pri" data-a="x">Am înțeles</button>`); };
 ACT.pprod = el => nomSheet(prodRows()[+el.dataset.k]);
 function nomSheet(e) { if (!e) return; NE = e; const c = e.c, h = (c && c.h) || [];
   sheet(h3(e.den.length > 90 ? e.den.slice(0, 90) + "…" : e.den) + `<p class="s">${e.prd ? (e.nl > 1 ? "Apare în " + e.nl + " liste (de " + e.n + " ori)." : e.n > 1 ? "Apare de " + e.n + " ori." : "Apare o dată.") + " " + (e.k === "m" ? "Aici ai pus tu prețul de manoperă." : e.k === "z" ? "Nu am niciun preț de manoperă din care să-l socotesc." : e.k === "t" ? "Prețul de manoperă vine din prețurile tale: " + esc(e.why) + "." : "Preț de manoperă propus, de verificat: " + esc(e.why) + ".") + (e.mat ? "</p><p class=\"s\" style=\"margin-top:6px\"><b>Material: " + esc(e.mat) + "</b>" : "") : e.prod ? "Apare " + (e.n === 1 ? "o dată" : "de " + e.n + " ori") + " în ofertele tale. Aplicația nu o recunoaște încă; după ce îi pui prețul, îl pun singură de câte ori apare denumirea asta într-o listă." : e.k === "m" ? "Aici ai pus tu prețul." : e.k === "z" ? "Nu ai încă niciun preț pentru lucrarea asta și nici unul din care să-l pot socoti." : e.k === "t" ? "Prețul vine din prețurile tale: " + esc(e.why) + "." : "Preț propus, de verificat: " + esc(e.why) + "."}${e.tier === 3 ? " Apare des în listele de cantități." : ""}</p>` +
@@ -1241,6 +1284,7 @@ function onRemote(path, data) {
     if (CUR && IDX.del && IDX.del[CUR]) { CUR = ""; st = null; closeOvl(); go("#/"); toast("Oferta a fost ștearsă de pe celălalt aparat."); return; } }
   else if (path === "firma") { const ix = idxOn(); FIRMA = data || {}; if (ix !== idxOn()) { TAR = null; PX = null; NX = null; } }
   else if (path === "hist") OF.HIST = data || {};
+  else if (path === "norme") { DOCS.norme = data; NORME = data && Array.isArray(data.items) ? data : null; TNM = null; }
   else if (path === "produse") { DOCS.produse = data; PDX = null; }
   else if (path === "ref" || path === "ref2") { DOCS[path] = data; REF = ((DOCS.ref && DOCS.ref.items) || []).concat(ref2Items()); TAR = null; PX = null; }
   else if (path === "catalog" && data && data.items) { catalog = data.items; nextCatId = Math.max(1, ...catalog.map(c => c.id || 0)) + 1; rebuildCat(); }
@@ -1250,7 +1294,7 @@ function onRemote(path, data) {
 }
 
 /* ---------- pornire ---------- */
-window.__of = { prd: () => prdRows().map(e => (prdPrice(e), e)), check: () => checkOffer(), prod: () => prodRows(), prodOpen: i => ACT.pprod({ dataset: { k: i } }), nom: () => nomRows(), nomOpen: i => ACT.pnom({ dataset: { k: i } }), tarif, autoMatch, offered, effPrices, prop: x => propOf(x || st), norm: x => normSt(x), use: x => { const o = st; st = x; return () => { st = o; }; }, why: id => ACT.why({ dataset: { id } }), risc: () => ACT.risc(), get piata() { return PIATA; }, mkt: () => mktTarif(), topOf, tarifFirma, pzOf, get st() { return st; }, get docs() { return DOCS; }, get idx() { return IDX; }, get cat() { return catalog; }, get firma() { return FIRMA; }, totals, rowInfo, searchPrices, scaleTo, checks, num, fmt, ref2n: () => ref2Pts().length };
+window.__of = { nrmOf: it => normOf(it), nrmN: () => (NORME ? NORME.items.length : -1), nrmLei: it => normLei(normOf(it)), prd: () => prdRows().map(e => (prdPrice(e), e)), check: () => checkOffer(), prod: () => prodRows(), prodOpen: i => ACT.pprod({ dataset: { k: i } }), nom: () => nomRows(), nomOpen: i => ACT.pnom({ dataset: { k: i } }), tarif, autoMatch, offered, effPrices, prop: x => propOf(x || st), norm: x => normSt(x), use: x => { const o = st; st = x; return () => { st = o; }; }, why: id => ACT.why({ dataset: { id } }), risc: () => ACT.risc(), get piata() { return PIATA; }, mkt: () => mktTarif(), topOf, tarifFirma, pzOf, get st() { return st; }, get docs() { return DOCS; }, get idx() { return IDX; }, get cat() { return catalog; }, get firma() { return FIRMA; }, totals, rowInfo, searchPrices, scaleTo, checks, num, fmt, ref2n: () => ref2Pts().length };
 (async function () {
   const fail = m => { $("#app").innerHTML = '<main><div class="emp">' + m + '<br><br><button class="sec" onclick="location.reload()">Încearcă din nou</button></div></main>'; };
   try {
@@ -1262,7 +1306,7 @@ window.__of = { prd: () => prdRows().map(e => (prdPrice(e), e)), check: () => ch
     BASE_CAT = (DOCS.catalog0 && DOCS.catalog0.items) || [];
     catalog = (DOCS.catalog && DOCS.catalog.items) ? DOCS.catalog.items : BASE_CAT.map(x => Object.assign({}, x));
     nextCatId = Math.max(1, ...catalog.map(c => c.id || 0)) + 1;
-    FIRMA = DOCS.firma || {}; OF.HIST = DOCS.hist || {}; REF = ((DOCS.ref && DOCS.ref.items) || []).concat(ref2Items());
+    FIRMA = DOCS.firma || {}; OF.HIST = DOCS.hist || {}; NORME = DOCS.norme && Array.isArray(DOCS.norme.items) ? DOCS.norme : null; TNM = null; REF = ((DOCS.ref && DOCS.ref.items) || []).concat(ref2Items());
     IDX = DOCS.index && Array.isArray(DOCS.index.list) ? DOCS.index : { list: [] };
     Object.keys(DOCS).forEach(p => { if (p.indexOf("p/") === 0) DOCS[p] = normSt(DOCS[p]); });
     Object.keys(DOCS).forEach(p => { if (p.indexOf("p/") !== 0 || entry(p.slice(2))) return; if (IDX.del && IDX.del[p.slice(2)]) { delete DOCS[p]; store.remove(p).catch(() => { }); } else IDX.list.push({ id: p.slice(2), nume: nameOf(DOCS[p]), upd: "" }); });   // ce a fost șters (și n-a apucat să dispară de pe server) se șterge acum, nu se întoarce
