@@ -252,12 +252,21 @@ function normFill(it) {
   APC.c.set(key, o); return o;
 }
 const autoPrice = (it, T) => OF.priceItem(it, T) || normFill(it);
+/* „Idem, 1''”, „Idem Diametrul: 50 mm”, „Dtto D=32”: rândul spune doar ce se schimbă față de rândul de deasupra. La căutarea prețului
+   folosesc denumirea de deasupra (fără mărimea ei) + ce scrie pe rândul „Idem”. Denumirea din ofertă rămâne exact ca în listă. */
+const IDEMRE = /^\W*(?:idem|dtto|ditto|ca mai sus|la fel)\b[\s,.:;-]*/i;
+const SZRE = /\b(?:dn|de|d|ø|φ|diam(?:etrul)?|diametru)\s*[=:.]?\s*\d+(?:[.,]\d+)?(?:\s*(?:x|×)\s*\d+(?:[.,]\d+)?)?\s*(?:mm)?\b|\d+(?:\s+\d\/\d|\/\d)?\s*(?:''|"|”|toli|inch)|\b\d+(?:[.,]\d+)?\s*(?:x|×)\s*\d+(?:[.,]\d+)?\s*mm\b|\b\d+\s*mm\b/gi;
+function idemDens(items) {
+  const m = new Map(); let base = "";
+  for (const it of items || []) { const d = String(it.den || ""); if (IDEMRE.test(d)) { if (base) m.set(it, base.replace(SZRE, " ").replace(/\s+/g, " ").trim() + " " + d.replace(IDEMRE, "")); } else if (d.trim().length > 6) base = d; }
+  return m;
+}
 function autoMatch(only, S) {
-  S = S || st; const T = tarif(); let a = 0, e = 0, z = 0;
+  S = S || st; const T = tarif(); let a = 0, e = 0, z = 0; const ID = idemDens(S.items);
   for (const it of (only || S.items)) {
     if (it.no) continue;
     if (it.pret > 0 && (it.src === "manual" || it.src === "file" || it.conf || it.ap)) continue;
-    it.sug = null; it.sugR = null; const r = autoPrice(it, T);
+    it.sug = null; it.sugR = null; const r = autoPrice(ID.has(it) ? Object.assign({}, it, { den: ID.get(it) }) : it, T);
     if (!r) { if (it.src === "cat" || it.src === "ref") { it.pret = 0; it.src = ""; } it.lv = 0; it.sugW = ""; it.lab = ""; it.catId = null; z++; continue; }
     it.pret = r.p; it.src = "cat"; it.lv = r.lv; it.sugW = r.why; it.lab = r.lab || ""; it.catId = typeof r.id === "number" ? r.id : null; it.conf = false; r.lv <= 2 ? a++ : e++;   // „verificat” e doar ce ai confirmat tu în oferta asta; prețul tău de altădată apare ca „din prețurile tale”
   }
@@ -537,10 +546,31 @@ function normTarif() {
 /* Norma potrivită pentru o poziție: {ore, x (rândul din documentul „norme”), lv, why} sau null. Doar din aceeași familie și cu mărimea găsită sau socotită (nivel ≤ 3).
    La „zeci m”, „sute m” orele ies deja pe unitatea poziției, ca prețul. Nu iau „preț general” (amestec de lucrări diferite)
    și nici o singură normă de altă mărime împinsă mai departe („socotit după”). */
+/* Simbolul de deviz scris în listă (coloana de cod sau începutul denumirii, ca „SA18H 99”, „VA05C”): dacă avem norma cu exact acest simbol, ea e norma poziției.
+   Fără „#”, „%” sau „+” la final se ia și varianta care le are, dacă doar ea există. Unitatea trebuie să fie aceeași (sau „zeci m”, „sute m”, „km” față de metru). */
+let NSYM = null;
+const SYMRE = /^((?:R[Pp])?[A-Za-z][A-Za-z]{1,4}\d{2}[A-Za-z]{1,3}\d{0,3}[A-Za-z0-9]{0,3}[#%+]?)(?=\s|$|[,;:(])/;
+const UMB = u => { const s = OF.strip(String(u || "")).replace(/\./g, "").trim(); if (/^km$/.test(s)) return ["ml", 1000]; if (/^(zeci|10) ?(de )?(m|ml|metri)$/.test(s)) return ["ml", 10]; if (/^(sute|suta|100) ?(de )?(m|ml|metri)$/.test(s)) return ["ml", 100]; if (/^(sute|suta|100) ?(de )?mp$/.test(s)) return ["mp", 100]; if (/^(sute|suta|100) ?(de )?mc$/.test(s)) return ["mc", 100]; if (/^(to|t|tona|tone)$/.test(s)) return ["kg", 1000]; return [OF.umFamily(u), 1]; };
+function normBySym(it) {
+  if (!NORME) return null;
+  if (!NSYM || NSYM.N !== NORME) { const m = new Map(); NORME.items.forEach((x, i) => { if (x && +x[3] > 0) m.set(String(x[0]).toUpperCase(), i); }); NSYM = { N: NORME, m }; }
+  for (const src of [it.cod, it.den]) {
+    const g = SYMRE.exec(String(src || "").trim()); if (!g) continue;
+    const s = g[1].toUpperCase(); let i = NSYM.m.get(s);
+    if (i == null && !/[#%+]$/.test(s)) i = NSYM.m.get(s + "#") ?? NSYM.m.get(s + "%") ?? NSYM.m.get(s + "+");
+    if (i == null) continue;
+    const x = NORME.items[i], a = UMB(it.um), b = UMB(x[2]);
+    if (a[0] !== b[0]) continue;
+    const ore = +x[3] * a[1] / b[1];
+    return { ore, x, lv: 1, why: "simbolul " + x[0] + " din listă" };
+  }
+  return null;
+}
 function normOf(it) {
   if (!NORME || !it || !String(it.den || "").trim()) return null;
   const T = normTarif(), key = it.den + "|" + it.um + "|" + (it.cod || "") + "|" + (it.cap0 || it.cap || "");
   if (TNM.c.has(key)) return TNM.c.get(key);
+  const bs = normBySym(it); if (bs) { TNM.c.set(key, bs); return bs; }
   let r = null, o = null; try { r = OF.priceItem({ den: it.den, um: it.um, cod: it.cod, cap: it.cap, cap0: it.cap0 }, T); } catch (e) { }
   if (r && typeof r.id === "string" && r.id[0] === "n" && (r.lv <= 2 || (r.lv === 3 && !/preț general|socotit după/.test(r.why || "")))) { const x = NORME.items[+r.id.slice(1)]; if (x && (!r.fam || r.fam === x[4]) && r.p > 0 && !(/^(fiting|proba|teava:pehd)$/.test(x[4]) && /altă variantă/.test(r.why || ""))) o = { ore: r.p, x, lv: r.lv, why: r.why }; }   /* la fitinguri, la probe și la PEHD „varianta” schimbă lucrarea: un teu de PPR nu primește norma unui fiting de canalizare, proba de funcționare nu o primește pe cea de presiune, iar PEHD-ul de canalizare nu o primește pe cea de apă în pământ */
   TNM.c.set(key, o); return o;
