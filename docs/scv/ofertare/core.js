@@ -535,7 +535,20 @@
       const r = priceItem0(Object.assign({}, item, { um: base }), T); if (!r) return null;
       return Object.assign({}, r, { p: r2(r.p * k), mult: k, why: r.why + " · prețul pe " + base + " înmulțit cu " + k + " (în listă unitatea e „" + String(item.um).trim() + "”)" });
     }
-    return priceItem0(item, T);
+    const r0 = priceItem0(item, T); if (r0) return r0;
+    /* țeavă dată la bucată (bară, colac, rolă) cu lungimea scrisă în denumire („L=2m”, „6m”, „110x2 m”, „colac 100M”): prețul tău pe metru × lungimea, de verificat */
+    const L = umFamily(item.um) === "buc" ? barLen(item.den) : 0;
+    if (L > 0) { let c = null; try { c = classify(item.den, "ml"); } catch (e) { }
+      if (c && c.fam && /^teava:/.test(c.fam)) { const r = priceItem0(Object.assign({}, item, { um: "ml" }), T);
+        if (r) return Object.assign({}, r, { p: r2(r.p * L), lv: Math.max(r.lv, 3), mult: L, why: r.why + " · prețul pe metru × " + String(L).replace(".", ",") + " m (în listă e la bucată: bară sau colac de " + String(L).replace(".", ",") + " m), de verificat" }); } }
+    return null;
+  }
+  /** Lungimea unei bare / unui colac scrisă în denumire, în metri (0 dacă nu e scrisă). „mm” nu e metru. */
+  function barLen(den) {
+    const t = " " + norm(String(den || "")).replace(/,/g, ".") + " ";
+    const re = /(?:\bl ?= ?|\bl(?=\d)|x ?|\bbara (?:de )?|\bcolac (?:de )?|\brola (?:de )?|[\s,(/])(\d{1,3}(?:\.\d{1,2})?) ?m(?![a-z0-9²³])/g;
+    let m, L = 0; while ((m = re.exec(t))) L = +m[1];
+    return L >= 0.15 && L <= 200 ? L : 0;
   }
   function priceItem0(item, T) {
     const lump = isLump(item.um), um = umFamily(item.um) + (lump ? "|L" : ""), kn = keyOf(item.den), ex = T.name.get(kn + "|" + um);
