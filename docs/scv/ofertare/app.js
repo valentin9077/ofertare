@@ -553,7 +553,9 @@ const SYMRE = /^((?:R[Pp])?[A-Za-z][A-Za-z]{1,4}\d{2}[A-Za-z]{1,3}\d{0,3}[A-Za-z
 const UMB = u => { const s = OF.strip(String(u || "")).replace(/\./g, "").trim(); if (/^km$/.test(s)) return ["ml", 1000]; if (/^(zeci|10) ?(de )?(m|ml|metri)$/.test(s)) return ["ml", 10]; if (/^(sute|suta|100) ?(de )?(m|ml|metri)$/.test(s)) return ["ml", 100]; if (/^(sute|suta|100) ?(de )?mp$/.test(s)) return ["mp", 100]; if (/^(sute|suta|100) ?(de )?mc$/.test(s)) return ["mc", 100]; if (/^(to|t|tona|tone)$/.test(s)) return ["kg", 1000]; return [OF.umFamily(u), 1]; };
 function normBySym(it) {
   if (!NORME) return null;
-  if (!NSYM || NSYM.N !== NORME) { const m = new Map(); NORME.items.forEach((x, i) => { if (x && +x[3] > 0) m.set(String(x[0]).toUpperCase(), i); }); NSYM = { N: NORME, m }; }
+  if (!NSYM || NSYM.N !== NORME) { const m = new Map(); NORME.items.forEach((x, i) => { if (x && +x[3] > 0) m.set(String(x[0]).toUpperCase(), i); });
+    NORME.items.forEach((x, i) => { if (x && +x[3] > 0 && Array.isArray(x[8])) x[8].forEach(a => { const k = String(a).toUpperCase(); if (!m.has(k)) m.set(k, i); }); });   // simbolul scris în liste altfel decât în Deviz (fără „#”, fără „1”, cu „82” la final)
+    NSYM = { N: NORME, m }; }
   for (const src of [it.cod, it.den]) {
     const g = SYMRE.exec(String(src || "").trim()); if (!g) continue;
     const s = g[1].toUpperCase(); let i = NSYM.m.get(s);
