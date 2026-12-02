@@ -548,6 +548,8 @@
     const t = " " + norm(String(den || "")).replace(/,/g, ".") + " ";
     const re = /(?:\bl ?= ?|\bl(?=\d)|x ?|\bbara (?:de )?|\bcolac (?:de )?|\brola (?:de )?|[\s,(/])(\d{1,3}(?:\.\d{1,2})?) ?m(?![a-z0-9²³])/g;
     let m, L = 0; while ((m = re.exec(t))) L = +m[1];
+    if (!L) { const mm = /\bl ?=? ?(\d{3,4})(?: ?mm)?(?![\d.]| ?m\b)/.exec(t); if (mm && +mm[1] >= 150 && +mm[1] <= 6000) L = +mm[1] / 1000; }   // „L1000”, „L 500” = lungimea în mm
+    if (!L) { const sl = /\b(\d{2,3})\/(0\.25|0\.5|1\.5|[12356])(?![\d.])/.exec(t); if (sl && +sl[1] >= 32 && +sl[1] <= 315) L = +sl[2]; }   // „110/2” = DN110, bara de 2 m
     return L >= 0.15 && L <= 200 ? L : 0;
   }
   function priceItem0(item, T) {
