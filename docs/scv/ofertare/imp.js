@@ -400,7 +400,12 @@
     if (tried > items.length) T.warn.push(tried - items.length === 1 ? "Un rând fără cantitate a fost sărit." : (tried - items.length) + " rânduri fără cantitate au fost sărite.");
     return finish(T, null);
   }
-  function pickCant(a, hrow) { for (var i = 0; i < a.length; i++) if (/total/.test(hnorm(hrow[a[i]]))) return a[i]; return a[0]; }
+  /* mai multe coloane de cantitate: „Cantitate totală” câștigă; dacă sunt și „Cantitate totală Corp A / Corp B”, se ia totalul întreg (fără corp, bloc, tronson, etaj…) */
+  function pickCant(a, hrow) {
+    var PART = /\b(corp|corpul|bloc|blocul|tronson|etaj|faza|zona|sector|cladire|cladirea|obiect|parter|subsol|lot|scara|tranșa|transa)\b/, first = -1;
+    for (var i = 0; i < a.length; i++) { var h = hnorm(hrow[a[i]]); if (!/total/.test(h)) continue; if (!PART.test(h)) return a[i]; if (first < 0) first = a[i]; }
+    return first >= 0 ? first : a[0];
+  }
   function lastVal(row, cols, numeric) { for (var i = cols.length - 1; i >= 0; i--) { var v = row[cols[i]]; if (numeric ? (isNum(v) && num(v) > 0) : clean(v)) return v; } return numeric ? row[cols[0]] : ""; }
   var DNCOLS = null;                                  // coloanele „DN” / „Diametru”: numărul gol devine „DN50” în denumire
   function joinDen(row, den, short, ext, extL) {
