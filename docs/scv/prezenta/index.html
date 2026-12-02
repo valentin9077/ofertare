@@ -151,7 +151,7 @@ function monthDoc(ym){const m=months[ym]||(months[ym]={});m.marks=m.marks||{};m.
 const saveMonth=ym=>persist("luni/"+ym,()=>months[ym]);
 
 const fn=e=>(e&&(e.full||e.nume))||"?";
-function normS(){if(S.zl==null)S.zl=21;S.sites=S.sites||[];S.holidays=S.holidays||{};S.sites.forEach(s=>{});S.emps.forEach(e=>{if(e.activ===false&&!e.end){e.end=addDays(todayStr(),-1)}delete e.activ;if(e.full==null)e.full="";if(!e.rates||!e.rates.length)e.rates=[{from:"2000-01-01",sal:num(e.sal),cost:num(e.cost)}];
+function normS(){S.subs=Array.isArray(S.subs)?S.subs:[];S.subs.forEach(b=>{if(b.det==null)b.det=""});if(S.zl==null)S.zl=21;S.sites=S.sites||[];S.holidays=S.holidays||{};S.sites.forEach(s=>{});S.emps.forEach(e=>{if(e.activ===false&&!e.end){e.end=addDays(todayStr(),-1)}delete e.activ;if(e.full==null)e.full="";if(!e.rates||!e.rates.length)e.rates=[{from:"2000-01-01",sal:num(e.sal),cost:num(e.cost)}];
   e.rates.forEach(x=>{if(x.from.length===7)x.from+="-01"});e.rates.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);e.rates[0].from="2000-01-01"})}
 function rate(e,date){const rs=e.rates||[];if(!rs.length)return{sal:num(e.sal),cost:0};let r=rs[0];rs.forEach(x=>{if(x.from<=date)r=x});return{sal:num(r.sal),cost:num(r.cost)}}
 const activeSites=()=>(S.sites||[]).filter(x=>x.st!=="fin"&&!x.arh);
@@ -161,9 +161,11 @@ function siteName(id){const s=(S.sites||[]).find(x=>x.id===id);return s?s.nume:(
 function siteOpts(sel){const a=activeSites();let o=`<option value="">— fără șantier —</option>`;const seen={};a.forEach(s=>{seen[s.id]=1;o+=`<option value="${s.id}" ${s.id===sel?"selected":""}>${esc(s.nume)}</option>`});
   if(sel&&!seen[sel]){const s=(S.sites||[]).find(x=>x.id===sel);o+=`<option value="${sel}" selected>${esc(s?s.nume+" (finalizat)":"(șantier șters)")}</option>`}return o}
 function hasAny(id){return Object.keys(months).some(ym=>hasData(id,ym))||L.some(l=>l.emp===id)}
-function siteReport(id){const R={byEmp:{},byMonth:{},days:0,c1:0,c2:0,first:"",last:"",list:[]};
+function siteReport(id){const R={byEmp:{},byMonth:{},days:0,c1:0,c2:0,first:"",last:"",list:[],bySub:{},sdays:0,slist:[]};
   Object.keys(months).sort().forEach(ym=>{const m=months[ym];if(!m||!m.site)return;const wm=divisor(ym);if(!wm)return;
-    Object.keys(m.site).forEach(emp=>{const e=S.emps.find(x=>x.id===emp);
+    Object.keys(m.site).forEach(emp=>{if(isSub(emp)){const sb=S.subs.find(x=>x.id===emp);Object.keys(m.site[emp]).forEach(d=>{if(m.site[emp][d]!==id)return;if(!(m.marks&&m.marks[emp]&&m.marks[emp][d]==="P"))return;
+        const B=R.bySub[emp]||(R.bySub[emp]={name:sb?sb.nume:"?",days:0});B.days++;R.sdays++;R.slist.push({d:ym+"-"+pad(+d),name:B.name})});return}
+      const e=S.emps.find(x=>x.id===emp);
       Object.keys(m.site[emp]).forEach(d=>{if(m.site[emp][d]!==id)return;if(!(m.marks&&m.marks[emp]&&m.marks[emp][d]==="P"))return;
         const ds=ym+"-"+pad(+d),f=dayType(ds).work?1:num(S.mult),rt=e?rate(e,ds):{sal:0,cost:0},a=rt.sal/wm*f,b=rt.cost/wm*f;
         const E=R.byEmp[emp]||(R.byEmp[emp]={name:e?e.nume:"(angajat șters)",days:0,c1:0,c2:0});E.days++;E.c1+=a;E.c2+=b;
@@ -171,6 +173,25 @@ function siteReport(id){const R={byEmp:{},byMonth:{},days:0,c1:0,c2:0,first:"",l
         R.days++;R.c1+=a;R.c2+=b;if(!R.first||ds<R.first)R.first=ds;if(!R.last||ds>R.last)R.last=ds;R.list.push({d:ds,name:E.name})})})});
   R.c1=r2(R.c1);R.c2=r2(R.c2);return R}
 function unassigned(){let c=0;Object.keys(months).forEach(ym=>{const m=months[ym];if(!m||!m.marks)return;Object.keys(m.marks).forEach(emp=>Object.keys(m.marks[emp]).forEach(d=>{if(m.marks[emp][d]==="P"&&!(m.site&&m.site[emp]&&m.site[emp][d]))c++}))});return c}
+
+/* ============ subantreprenori ============ */
+/* Nu sunt angajați: fără salariu, fără Salarii, fără alarme, fără pontajul pentru contabil. Le ținem doar zilele lucrate și șantierul,
+   în aceleași foi de lună ca angajații (marks = "P", site = șantierul), cu id-uri care încep cu „b”. */
+const isSub=id=>(S.subs||[]).some(x=>x.id===id);
+const subOn=(b,d)=>!b.end||d<=b.end;
+const subGone=b=>!!b.end&&b.end<todayStr();
+function subsInMonth(ym){const a=ym+"-01";return(S.subs||[]).filter(b=>!b.end||b.end>=a||hasData(b.id,ym))}
+function subWorked(id,d){const m=months[d.slice(0,7)];return !!(m&&m.marks&&m.marks[id]&&m.marks[id][+d.slice(8)]==="P")}
+/* zilele lucrate de un subantreprenor: pe o lună (ym) sau în tot istoricul (ym gol), împărțite pe șantiere */
+function subDays(id,ym){const R={days:0,by:{},first:"",last:""};
+  Object.keys(months).forEach(k=>{if(ym&&k!==ym)return;const m=months[k];if(!m||!m.marks||!m.marks[id])return;
+    Object.keys(m.marks[id]).forEach(d=>{if(m.marks[id][d]!=="P")return;const ds=k+"-"+pad(+d),st=(m.site&&m.site[id]&&m.site[id][d])||"";
+      R.days++;R.by[st]=(R.by[st]||0)+1;if(!R.first||ds<R.first)R.first=ds;if(!R.last||ds>R.last)R.last=ds})});
+  return R}
+const zile=n=>n+" "+(n===1?"zi":"zile");
+function subWhere(R){return Object.keys(R.by).sort((a,b)=>R.by[b]-R.by[a]).map(x=>esc(siteName(x))+" "+zile(R.by[x])).join(", ")}
+const siteAb=id=>id?esc(siteName(id).replace(/\s+/g,"").slice(0,3)):"?";
+const subK=id=>"k"+((Math.max(0,(S.subs||[]).findIndex(b=>b.id===id))+5)%8);
 
 /* ============ calendar / reguli ============ */
 function holList(y){return (S.holidays&&S.holidays[y])||DEF_HOL[y]||[]}
@@ -284,11 +305,12 @@ let inClick=false;
 function render(force){if(!ready)return;
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   const f=document.activeElement;if(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.dataset.keep){if(!(force||inClick))return;f.blur()}
-  if(tab!=="azi")sheetEmp=null;hdr();
+  if(tab!=="azi")sheetEmp=null;if(tab!=="azi"&&tab!=="luna")subSheet=null;hdr();
   const fn={azi:vAzi,luna:vLuna,sal:vSal,conc:vConc,sit:vSit,set:vSet}[tab];$("#main").innerHTML=fn()}
 
 /* ---------- piese de desen ---------- */
 let sheetEmp=null;   /* omul a cărui fișă de marcare e deschisă (în Azi) */
+let subSheet=null;   /* fișa unui subantreprenor: {id, d} (în Azi și în Luna) */
 const IC=(n,z,w)=>window.SCVI?SCVI.icon(n,z,w):"";
 const STI={P:"check",A:"x",CO:"tree-palm",CM:"stethoscope",CFP:"ban"};
 const STS={P:"Prezent",A:"Absent",CO:"Concediu",CM:"Medical",CFP:"Fără salariu"};
@@ -330,7 +352,21 @@ function vAzi(){
     const sub=ef.src==="l"?"din concedii":ef.s==="P"?(site?siteName(site):"fără șantier"):ef.s?ST[ef.s].n.toLowerCase():"nemarcat";
     h+=`<div class="r li"><button class="rb" data-a="who" data-e="${e.id}" aria-label="${esc(e.nume)}: marchează"><span class="av ${avK(e.id)}">${ini(e.nume)}</span><span class="who"><b>${esc(e.nume)}</b><small>${esc(sub)}${dep?", deplasare "+money(num(dep.sum))+" lei":""}</small></span></button>
     <button class="chip ${ef.s?"on c-"+ef.s:"none"}" data-a="who" data-e="${e.id}">${ef.s?IC(STI[ef.s],15,2.6)+STS[ef.s]:"Marchează"}</button></div>`});
-  return h+`</div>`+sheetHtml()}
+  return h+`</div>`+subsAzi()+sheetHtml()+subSheetHtml()}
+
+/* Subantreprenorii zilei: atingi „Marchează” = a lucrat (pe șantierul zilei); atingi numele = alegi șantierul. */
+function subsAzi(){const bs=(S.subs||[]).filter(b=>subOn(b,curDay));if(!bs.length)return "";
+  const n=bs.filter(b=>subWorked(b.id,curDay)).length;
+  return `<div class="sh" id="subs"><b>Subantreprenori</b><span>${n} din ${bs.length} au lucrat</span></div><div class="lst">`+bs.map(b=>{const w=subWorked(b.id,curDay),site=siteOf(b.id,curDay);
+    return `<div class="r li"><button class="rb" data-a="bwho" data-e="${b.id}" aria-label="${esc(b.nume)}: lucrat și șantier"><span class="av ${subK(b.id)}">${ini(b.nume)}</span><span class="who"><b>${esc(b.nume)}</b><small>${w?esc(site?siteName(site):"fără șantier"):"nemarcat"}${b.det?" • "+esc(b.det):""}</small></span></button>
+    <button class="chip ${w?"on c-P":"none"}" data-a="btog" data-e="${b.id}" data-d="${curDay}">${w?IC("check",15,2.6)+"A lucrat":"Marchează"}</button></div>`}).join("")+`</div>`}
+function subSheetHtml(){const b=subSheet&&(S.subs||[]).find(x=>x.id===subSheet.id);if(!b)return "";
+  const d=subSheet.d,w=subWorked(b.id,d),site=siteOf(b.id,d),p=parseDS(d),wd=dowOf(p.y,p.m,p.d);
+  return `<button class="scrim" data-a="bx" aria-label="Închide"></button><div class="sheet" role="dialog" aria-label="Subantreprenor">
+  <div class="shh"><span class="av ${subK(b.id)}">${ini(b.nume)}</span><div class="who"><b>${esc(b.nume)}</b><small>${DNL[wd]}, ${p.d} ${MN[p.m-1]}${p.y!==+todayStr().slice(0,4)?" "+p.y:""} • subantreprenor</small></div><button class="ibn" data-a="bx" aria-label="Închide" style="background:var(--bg);box-shadow:none">${IC("x",18,2.4)}</button></div>
+  <div class="opts"><button class="opt${w?" on c-P":""}" data-a="bset" data-e="${b.id}" data-c="P">${IC("check",20,2.4)}<span>A lucrat</span></button><button class="opt${w?"":" on"}" data-a="bset" data-e="${b.id}" data-c="">${IC("x",20,2.4)}<span>Nu a lucrat</span></button></div>
+  ${w?`<label class="f">Șantier</label><select data-a="bsite" data-e="${b.id}" aria-label="Șantier" style="width:100%">${siteOpts(site)}</select>`:""}
+  <div class="row" style="margin-top:16px"><span class="sp"></span><button class="btn" data-a="bx">Gata</button></div></div>`}
 
 /* Fișa unui om pe ziua aleasă: starea, șantierul, deplasarea. Se închide singură după ce alegi starea. */
 function sheetHtml(){const e=sheetEmp&&S.emps.find(x=>x.id===sheetEmp);if(!e)return "";
@@ -356,7 +392,21 @@ function vLuna(){
       h+=`<td><button class="${cls}" data-a="cell" data-e="${e.id}" data-d="${s}">${txt}</button></td>`}
     const st=monthStats(e,curYM);
     h+=`<td>${st.P}</td><td>${st.A}</td><td>${st.CO}</td><td>${st.CM}</td><td>${st.CFP}</td><td class="${st.nm?"warn":""}">${st.nm}</td></tr>`});
-  return h+`</tbody></table></div><p class="mut">Zile lucrătoare în lună: <b>${workDaysInMonth(curYM)}</b>. „Nemarc." = zile lucrătoare fără nicio marcare (se plătesc ca prezent, dar verifică-le).</p>`}
+  return h+`</tbody></table></div><p class="mut">Zile lucrătoare în lună: <b>${workDaysInMonth(curYM)}</b>. „Nemarc." = zile lucrătoare fără nicio marcare (se plătesc ca prezent, dar verifică-le).</p>`+subsLuna(p,N)+subSheetHtml()}
+/* Subantreprenorii lunii: în zilele lucrate scrie începutul numelui șantierului; atingi ziua ca s-o schimbi. */
+function subsLuna(p,N){const bs=subsInMonth(curYM);if(!bs.length)return "";
+  let h=`<div class="sh" id="subs" style="margin-top:18px"><b>Subantreprenori</b><span>atinge o zi ca s-o schimbi</span></div><div class="tw"><table><thead><tr><th class="n">Subantreprenor</th>`;
+  for(let d=1;d<=N;d++)h+=`<th>${d}<br><span class="mut">${DN[dowOf(p[0],p[1],d)]}</span></th>`;
+  h+=`<th>Zile</th></tr></thead><tbody>`;
+  bs.forEach(b=>{h+=`<tr><td class="n">${esc(b.nume)}</td>`;
+    for(let d=1;d<=N;d++){const s=DS(p[0],p[1],d),dt=dayType(s),w=subWorked(b.id,s);
+      let cls="cell e",txt="";if(w){cls="cell c-P";txt=siteAb(siteOf(b.id,s))}else if(dt.t==="H"){cls="cell H";txt="S"}else if(dt.t==="W")cls="cell W";
+      h+=`<td><button class="${cls}" data-a="bcell" data-e="${b.id}" data-d="${s}" aria-label="${esc(b.nume)}, ${d} ${MN[p[1]-1]}">${txt}</button></td>`}
+    h+=`<td>${subDays(b.id,curYM).days}</td></tr>`});
+  h+=`</tbody></table></div><div class="card" style="margin-top:12px"><h3>Cât au lucrat și unde – ${MN[p[1]-1]} ${p[0]}</h3><div class="list">`+bs.map(b=>{const R=subDays(b.id,curYM);
+    return `<div class="it"><b>${esc(b.nume)}</b><span class="mut">${R.days?zile(R.days)+" – "+subWhere(R):"nicio zi în această lună"}</span></div>`}).join("")+
+  `</div><p class="mut" style="margin:8px 0 0">În tabel, la fiecare zi lucrată scrie începutul numelui șantierului („?” = fără șantier).</p><div class="row" style="margin-top:8px"><button class="btn g" data-a="xsub">Excel subantreprenori</button></div></div>`;
+  return h}
 
 function ymBar(){const p=curYM.split("-").map(Number);
   return `<div class="dh"><h2>${cap(MN[p[1]-1])} ${p[0]}</h2><div class="sp"></div><button class="ibn" data-a="ym" data-n="-1" aria-label="Luna dinainte">${IC("chevron-left",18,2.4)}</button><button class="ibn" data-a="ym" data-n="1" aria-label="Luna următoare">${IC("chevron-right",18,2.4)}</button></div>`}
@@ -415,7 +465,7 @@ function vSit(){
   if(!sites.length)h+=`<div class="card empty">Niciun șantier în listă.</div>`;
   sites.forEach(s=>{const R=siteReport(s.id),fin=s.st==="fin";
     h+=`<div class="card"><div class="row"><b style="font-size:17px">${esc(s.nume)}</b><span class="sp"></span><span class="pill" ${fin?"":'style="background:var(--pos-bg);color:var(--pos)"'}>${fin?"Finalizat"+(s.end?" "+roDate(s.end):""):"În lucru"}</span></div>
-    <div class="mut" style="margin:6px 0">${R.days?`${roDate(R.first)} – ${roDate(R.last)}, ${R.days} zile-om<br>Cost salarii: <b>${money(R.c1)} lei</b>, cu taxe: ${R.c2>0?`<b>${money(R.c2)} lei</b>`:'<span class="warn">lipsește „om + taxe” (Setări)</span>'}`:"Nicio zi înregistrată încă."}</div>
+    <div class="mut" style="margin:6px 0">${R.days?`${roDate(R.first)} – ${roDate(R.last)}, ${R.days} zile-om<br>Cost salarii: <b>${money(R.c1)} lei</b>, cu taxe: ${R.c2>0?`<b>${money(R.c2)} lei</b>`:'<span class="warn">lipsește „om + taxe” (Setări)</span>'}`:R.sdays?"Angajații nu au zile aici.":"Nicio zi înregistrată încă."}${R.sdays?`<br>Subantreprenori: <b>${zile(R.sdays)}</b> (${Object.values(R.bySub).sort((a,b)=>b.days-a.days).map(x=>esc(x.name)+" "+zile(x.days)).join(", ")})`:""}</div>
     <div class="row"><button class="btn g s" data-a="opensite" data-id="${s.id}">${openSite===s.id?"Ascunde":"Cine a lucrat și cât a costat"}</button>
     <button class="btn g s" data-a="${fin?"reopensite":"finsite"}" data-id="${s.id}">${fin?"Redeschide":"Finalizează"}</button><span class="sp"></span>
     ${confirmDel==="arh:"+s.id?`<button class="btn r s" data-a="arhsite" data-id="${s.id}">Sigur? Mută în arhivă</button><button class="btn g s" data-a="ask" data-k="">Renunță</button>`:`<button class="btn g s" data-a="ask" data-k="arh:${s.id}">Scoate din listă</button>`}</div>`;
@@ -429,10 +479,15 @@ function vSit(){
       ${warn.length?`<div class="banner no" style="margin-top:10px">Lipsește „Salariu om + taxe” pentru: ${esc(warn.join(", "))}. Îl treci în Setări.</div>`:""}
       <div class="mut" style="margin-top:8px">Cost = (salariul lunar ÷ zilele lucrătoare din lună) × zilele în care omul a fost prezent pe acest șantier. Concediile și zilele absente nu se pun pe șantier.</div>
       <div class="row" style="margin-top:8px"><button class="btn" data-a="xsite" data-id="${s.id}">Raport șantier (Excel)</button></div>`}
+    if(openSite===s.id&&R.sdays){
+      h+=`<div class="tw" style="margin-top:10px"><table><thead><tr><th class="n">Subantreprenor</th><th>Zile</th></tr></thead><tbody>`+
+      Object.values(R.bySub).sort((a,b)=>b.days-a.days).map(x=>`<tr><td class="n">${esc(x.name)}</td><td>${x.days}</td></tr>`).join("")+
+      `<tr class="tot"><td class="n">Total</td><td>${R.sdays}</td></tr></tbody></table></div><div class="mut" style="margin-top:6px">Subantreprenorii nu au salariu în aplicație: aici apar doar zilele lor, nu și costul.</div>`+
+      (R.days?"":`<div class="row" style="margin-top:8px"><button class="btn" data-a="xsite" data-id="${s.id}">Raport șantier (Excel)</button></div>`)}
     h+=`</div>`});
   if(arh.length){h+=`<div class="card"><h3>Arhivă șantiere</h3><p class="mut">Scoase din listă, dar păstrate în baza de date cu tot istoricul.</p><div class="list">`+arh.map(s=>{const R=siteReport(s.id);
-    return `<div class="it"><b>${esc(s.nume)}</b><span class="mut">${R.days?R.days+" zile-om • "+money(R.c1)+" lei • cu taxe "+money(R.c2)+" lei":"fără zile înregistrate"}</span><span class="sp"></span><button class="btn g s" data-a="unarh" data-id="${s.id}">Pune înapoi</button>
-    ${R.days?"":(confirmDel==="dels:"+s.id?`<input id="delsw" placeholder="scrie STERGE" data-keep="1" style="width:140px"><button class="btn r s" data-a="delsite" data-id="${s.id}">Șterge definitiv</button>`:`<button class="btn r s" data-a="ask" data-k="dels:${s.id}">Șterge definitiv</button>`)}</div>`}).join("")+`</div></div>`}
+    return `<div class="it"><b>${esc(s.nume)}</b><span class="mut">${R.days?R.days+" zile-om • "+money(R.c1)+" lei • cu taxe "+money(R.c2)+" lei":R.sdays?"":"fără zile înregistrate"}${R.sdays?(R.days?" • ":"")+"subantreprenori "+zile(R.sdays):""}</span><span class="sp"></span><button class="btn g s" data-a="unarh" data-id="${s.id}">Pune înapoi</button>
+    ${R.days||R.sdays?"":(confirmDel==="dels:"+s.id?`<input id="delsw" placeholder="scrie STERGE" data-keep="1" style="width:140px"><button class="btn r s" data-a="delsite" data-id="${s.id}">Șterge definitiv</button>`:`<button class="btn r s" data-a="ask" data-k="dels:${s.id}">Șterge definitiv</button>`)}</div>`}).join("")+`</div></div>`}
   return h}
 function countYear(emp,y,code){let c=0;for(let m=1;m<=12;m++)for(let d=1;d<=dim(y,m);d++){const s=DS(y,m,d);if(dayType(s).work&&eff(emp,s).s===code)c++}return c}
 
@@ -464,6 +519,7 @@ function vSet(){
   <div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Angajat nou</b><div class="grid2"><div><label class="f">Nume scurt</label><input id="newemp" data-keep="1" style="width:100%"></div><div><label class="f">Nume complet</label><input id="newfull" data-keep="1" style="width:100%"></div>
   <div><label class="f">Data angajării</label><input type="date" id="newstart" value="${todayStr()}" data-keep="1" style="width:100%"></div><div><label class="f">Salariu om (lei/lună)</label><input type="number" id="newsal" inputmode="decimal" data-keep="1" style="width:100%"></div>
   <div><label class="f">Om + taxe (lei/lună)</label><input type="number" id="newcost" inputmode="decimal" data-keep="1" style="width:100%"></div></div><div class="row" style="margin-top:10px"><button class="btn" data-a="adde">Adaugă angajatul</button></div></div></div>`;
+  h+=subsSet();
   if(old.length)h+=`<div class="card"><h3>Foști angajați</h3><p class="mut">Rămân în baza de date, cu tot istoricul. Nu mai apar în pontaj după data plecării.</p><div class="list">${old.map(card).join("")}</div></div>`;
   h+=`<div class="card"><h3>Salutul de sus</h3><label class="f" style="margin-top:0">Numele tău (apare în Azi: „Bună dimineața, …”)</label><input id="s_own" data-keep="1" value="${esc(S.owner||"")}" placeholder="numele tău" style="width:100%"></div>`;
   h+=`<div class="card"><h3>Reguli de calcul</h3><div class="grid2"><div><label class="f">Zile pe lună la calcul</label><input type="number" step="1" id="s_zl" data-keep="1" value="${S.zl==null?21:S.zl}" style="width:100%"></div><div><label class="f">Diurnă pe zi de deplasare (lei)</label><input type="number" step="0.01" inputmode="decimal" id="s_diu" data-keep="1" value="${S.diurna||""}" placeholder="ex. 50" style="width:100%"></div><div><label class="f">Zi lucrată în weekend/sărbătoare × zi</label><input type="number" step="0.1" id="s_mult" data-keep="1" value="${S.mult||0}" style="width:100%"></div></div>
@@ -474,9 +530,23 @@ function vSet(){
   h+=`<div class="card"><h3>Copie de siguranță</h3><div class="mut">Descarcă toate datele într-un fișier, ca să le ai și în afara aplicației.</div><div class="row" style="margin-top:8px"><button class="btn g" data-a="backup">Descarcă copie (JSON)</button><button class="btn g" data-a="hist">Copii automate (zilnice)</button></div><div class="mut" style="margin-top:8px">Baza de date păstrează singură, zilnic, o copie a pontajului și a setărilor. Din „Copii automate” poți reveni la o zi mai veche.</div></div>`;
   return h}
 
+/* Subantreprenorii în Setări: nume, ce lucrează, câte zile și unde; oprire și ștergere doar cu condiții (ca la angajați). */
+function subsSet(){const all=S.subs||[],cur=all.filter(b=>!subGone(b)),old=all.filter(subGone),ym=todayStr().slice(0,7);
+  const card=b=>{const op=openSet.has(b.id)||(!!confirmDel&&confirmDel.split(":")[1]===b.id),RM=subDays(b.id,ym),R=op?subDays(b.id,""):null;
+  return `<div class="emp${op?" open":""}"><button class="emph" data-a="tgle" data-e="${b.id}" aria-expanded="${op}"><b>${esc(b.nume)}</b><span class="mut">${b.det?esc(b.det)+" • ":""}luna aceasta ${zile(RM.days)}</span><span class="sp"></span>${subGone(b)?`<span class="pill">Oprit ${roDate(b.end)}</span>`:""}<span class="chev" aria-hidden="true">${op?"▴":"▾"}</span></button>${op?`
+  <div class="grid2" style="margin-top:10px"><div><label class="f">Nume</label><input data-a="b_nume" data-e="${b.id}" data-keep="1" value="${esc(b.nume)}" style="width:100%"></div><div><label class="f">Ce lucrează / firma (opțional)</label><input data-a="b_det" data-e="${b.id}" data-keep="1" value="${esc(b.det||"")}" style="width:100%"></div></div>
+  <div class="mut" style="margin-top:10px">${R.days?`În total: <b>${zile(R.days)}</b> (${roDate(R.first)} – ${roDate(R.last)})<br>Pe șantiere: ${subWhere(R)}`:"Nicio zi lucrată înregistrată încă."}</div>
+  <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">${b.end?`<div class="row"><span class="mut">Ultima zi de lucru: <b>${roDate(b.end)}</b>. Zilele lui rămân în rapoarte.</span><span class="sp"></span><button class="btn g s" data-a="bback" data-e="${b.id}">Lucrează din nou</button></div>`
+   :confirmDel==="bend:"+b.id?`<div class="row"><label class="f" style="margin:0;width:100%">Ultima zi de lucru</label><input type="date" id="bendd" value="${todayStr()}" data-keep="1"><button class="btn" data-a="bend" data-e="${b.id}">Confirmă</button><button class="btn g" data-a="ask" data-k="">Renunță</button></div><div class="mut" style="margin-top:6px">Nu mai apare în Azi după această zi. Zilele lucrate rămân salvate.</div>`
+   :`<button class="btn g s" data-a="ask" data-k="bend:${b.id}">Nu mai lucrează cu mine</button>`}
+  ${hasAny(b.id)?"":(confirmDel==="bdel:"+b.id?`<div class="row" style="margin-top:8px"><input id="bdelw" placeholder="scrie STERGE" data-keep="1" style="width:150px"><button class="btn r" data-a="bdel" data-e="${b.id}">Șterge definitiv</button><button class="btn g" data-a="ask" data-k="">Renunță</button></div>`:`<button class="btn r s" style="margin-left:8px" data-a="ask" data-k="bdel:${b.id}">Șterge (adăugat din greșeală)</button>`)}</div>`:""}</div>`};
+  return `<div class="card" id="subcard"><h3>Subantreprenori</h3><p class="mut">Nu sunt angajați: nu au salariu și nu intră la Salarii, la alarme sau în pontajul pentru contabil. Le marchezi zilele lucrate și șantierul în Azi sau în Luna; aici, în Luna și în Șantiere vezi cât au lucrat și unde.</p><div class="list">${cur.map(card).join("")||'<div class="mut" style="padding:6px 0">Niciun subantreprenor încă.</div>'}</div>
+  ${old.length?`<div style="margin-top:8px"><b>Nu mai lucrează cu tine</b><div class="list" style="margin-top:6px">${old.map(card).join("")}</div></div>`:""}
+  <div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Subantreprenor nou</b><div class="grid2"><div><label class="f">Nume</label><input id="newsub" data-keep="1" style="width:100%"></div><div><label class="f">Ce lucrează / firma (opțional)</label><input id="newsubd" data-keep="1" style="width:100%"></div></div><div class="row" style="margin-top:10px"><button class="btn" data-a="badd">Adaugă subantreprenorul</button></div></div></div>`}
+
 /* ============ evenimente ============ */
 function onClick(ev){const b=ev.target.closest("button,input[type=checkbox]");if(!b)return;
-  if(b.closest("nav")){tab=b.dataset.t;confirmDel=null;sheetEmp=null;render();window.scrollTo(0,0);return}
+  if(b.closest("nav")){tab=b.dataset.t;confirmDel=null;sheetEmp=null;subSheet=null;render();window.scrollTo(0,0);return}
   const a=b.dataset.a;if(!a||b.tagName==="INPUT"&&b.type==="checkbox"&&ev.type==="click"&&a!=="x"&&false)return;
   const e=b.dataset.e;
   switch(a){
@@ -488,7 +558,18 @@ function onClick(ev){const b=ev.target.closest("button,input[type=checkbox]");if
    case"unmark":{const cur=eff(e,curDay);sheetEmp=null;if(cur.s&&cur.src!=="l")toggleMark(e,curDay,cur.s);else render();break}
    case"who":sheetEmp=e;render();break;
    case"sheetx":sheetEmp=null;render();break;
-   case"tab":tab=b.dataset.t;confirmDel=null;render();window.scrollTo(0,0);break;
+   case"tab":tab=b.dataset.t;confirmDel=null;subSheet=null;render();window.scrollTo(0,0);break;
+   case"btog":{const d=b.dataset.d||curDay,on=!subWorked(e,d);markQuiet(e,d,on?"P":"");saveMonth(d.slice(0,7));if(on&&!siteOf(e,d))subSheet={id:e,d};render();break}
+   case"bwho":subSheet={id:e,d:curDay};render();break;
+   case"bcell":subSheet={id:e,d:b.dataset.d};render();break;
+   case"bset":{const d=subSheet?subSheet.d:curDay,c=b.dataset.c;markQuiet(e,d,c);saveMonth(d.slice(0,7));if(!c)subSheet=null;render();break}
+   case"bx":subSheet=null;render();break;
+   case"badd":{const n=$("#newsub").value.trim();if(!n){toast("Scrie numele subantreprenorului");return}if((S.subs||[]).some(x=>x.nume.toLowerCase()===n.toLowerCase())){toast("Există deja un subantreprenor cu acest nume");return}
+      S.subs.push({id:"b"+Date.now().toString(36),nume:n,det:$("#newsubd").value.trim()});saveSettings();render();toast("Subantreprenor adăugat");break}
+   case"bend":{const d=$("#bendd").value;if(!d){toast("Alege ultima zi de lucru");break}const x=S.subs.find(z=>z.id===e);x.end=d;confirmDel=null;saveSettings();render();toast("Salvat. Zilele lui rămân în istoric.");break}
+   case"bback":{const x=S.subs.find(z=>z.id===e);delete x.end;saveSettings();render();break}
+   case"bdel":{if(hasAny(e)){toast("Are zile lucrate, nu se poate șterge.");break}if(!okWord("bdelw")){toast("Scrie STERGE în căsuță ca să confirmi");break}S.subs=S.subs.filter(x=>x.id!==e);openSet.delete(e);confirmDel=null;saveSettings();render();break}
+   case"xsub":exportSubs();break;
    case"depon":{const on=b.checked;const emp=S.emps.find(x=>x.id===e);setDep(e,curDay,on,num(emp&&emp.diurna)||num(S.diurna),"");break}
    case"cell":{const cur=eff(e,b.dataset.d),order=["","P","A","CO","CM","CFP"];let i=order.indexOf(cur.src==="m"?cur.s:"");if(cur.src==="l"&&!cur.s)i=0;
       const nxt=order[(i+1)%order.length];setMark(e,b.dataset.d,nxt);break}
@@ -515,7 +596,7 @@ function onClick(ev){const b=ev.target.closest("button,input[type=checkbox]");if
    case"reopensite":{const s=S.sites.find(x=>x.id===b.dataset.id);s.st="";s.end="";saveSettings();render();break}
    case"arhsite":{const s=S.sites.find(x=>x.id===b.dataset.id);s.arh=true;confirmDel=null;if(openSite===s.id)openSite=null;saveSettings();render();toast("Mutat în arhivă. Îl poți pune înapoi oricând.");break}
    case"unarh":{const s=S.sites.find(x=>x.id===b.dataset.id);delete s.arh;saveSettings();render();break}
-   case"delsite":{const id=b.dataset.id;if(siteReport(id).days>0){toast("Are zile înregistrate, rămâne în arhivă.");break}if(!okWord("delsw")){toast("Scrie STERGE în căsuță ca să confirmi");break}S.sites=S.sites.filter(x=>x.id!==id);confirmDel=null;saveSettings();render();break}
+   case"delsite":{const id=b.dataset.id;{const R=siteReport(id);if(R.days+R.sdays>0){toast("Are zile înregistrate, rămâne în arhivă.");break}}if(!okWord("delsw")){toast("Scrie STERGE în căsuță ca să confirmi");break}S.sites=S.sites.filter(x=>x.id!==id);confirmDel=null;saveSettings();render();break}
    case"xsite":exportSite(b.dataset.id);break;
    case"askdel":confirmDel=b.dataset.id;render();break;
    case"dell":L=L.filter(x=>x.id!==b.dataset.id);confirmDel=null;saveLeaves();render();break;
@@ -563,6 +644,9 @@ document.addEventListener("change",ev=>{const t=ev.target,a=t.dataset&&t.dataset
    case"esite":setSite(e,curDay,t.value);S.lastSite=t.value||S.lastSite;saveSettings();break;
    case"e_co":emp.co=num(t.value);saveSettings();break;
    case"e_diu":emp.diurna=num(t.value);saveSettings();break;
+   case"bsite":setSite(e,subSheet?subSheet.d:curDay,t.value);break;
+   case"b_nume":{const x=S.subs.find(z=>z.id===e);if(x&&t.value.trim()){x.nume=t.value.trim();saveSettings();render()}break}
+   case"b_det":{const x=S.subs.find(z=>z.id===e);if(x){x.det=t.value.trim();saveSettings();render()}break}
   }
 });
 function addLeave(){const emp=$("#lc_e").value,tip=$("#lc_t").value,a=$("#lc_a").value,b=$("#lc_b").value;
@@ -630,9 +714,25 @@ async function exportSite(id){const s=S.sites.find(x=>x.id===id),R=siteReport(id
   r+=2;head(ws,r,["Luna","Zile-om","Cost salarii (lei)","Cost cu taxe (lei)"]);r++;
   Object.keys(R.byMonth).sort().forEach(ym=>{const p=ym.split("-"),x=R.byMonth[ym];[MN[+p[1]-1]+" "+p[0],x.days,r2(x.c1),r2(x.c2)].forEach((v,i)=>{const c=ws.getRow(r).getCell(i+1);c.value=v;c.border=BORD;c.font=XF();if(i>1)c.numFmt="#,##0.00"});r++});
   r++;ws.getCell(r,1).value="Cost = (salariul lunar ÷ zilele lucrătoare din lună) × zilele prezente pe șantier. Estimare internă, nu stat de plată.";ws.getCell(r,1).font={name:"Calibri",size:9,italic:true};
+  if(R.sdays){r+=2;head(ws,r,["Subantreprenor","Zile"]);r++;
+    Object.values(R.bySub).sort((a,b)=>b.days-a.days).forEach(x=>{[x.name,x.days].forEach((v,i)=>{const c=ws.getRow(r).getCell(i+1);c.value=v;c.border=BORD;c.font=XF()});r++});
+    ["TOTAL",R.sdays].forEach((x,i)=>{const c=ws.getRow(r).getCell(i+1);c.value=x;c.font=XF(1);c.border=BORD;c.fill=FILL("FFFEF3C7")});r++;
+    ws.getCell(r,1).value="Subantreprenorii nu au salariu în aplicație: apar doar zilele lucrate.";ws.getCell(r,1).font={name:"Calibri",size:9,italic:true}}
   const wz=wb.addWorksheet("Zile");[14,28].forEach((w,i)=>wz.getColumn(i+1).width=w);head(wz,1,["Data","Angajat"]);
-  R.list.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.name>b.name?1:-1).forEach((x,i)=>{[roDate(x.d),x.name].forEach((v,j)=>{const c=wz.getRow(i+2).getCell(j+1);c.value=v;c.border=BORD;c.font=XF()})});
+  R.list.concat(R.slist.map(x=>({d:x.d,name:x.name+" (subantreprenor)"}))).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.name>b.name?1:-1).forEach((x,i)=>{[roDate(x.d),x.name].forEach((v,j)=>{const c=wz.getRow(i+2).getCell(j+1);c.value=v;c.border=BORD;c.font=XF()})});
   await saveXlsx(wb,"Raport santier "+s.nume.replace(/[\\/:*?"<>|]+/g,"").trim()+".xlsx")}
+async function exportSubs(){const p=curYM.split("-").map(Number),N=dim(p[0],p[1]),bs=subsInMonth(curYM).filter(b=>subDays(b.id,curYM).days>0);
+  try{await needXl()}catch(e){toast(e.message);return}const wb=new ExcelJS.Workbook();wb.creator="SCV AQUA PREMIUM INSTAL";
+  const ws=wb.addWorksheet("Rezumat",{pageSetup:{paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0}});[28,28,10].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  ws.getCell(1,1).value="SUBANTREPRENORI – "+MN[p[1]-1].toUpperCase()+" "+p[0];ws.getCell(1,1).font=XF(1,13);
+  head(ws,3,["Subantreprenor","Șantier","Zile"]);let r=4;
+  bs.forEach(b=>{const R=subDays(b.id,curYM);Object.keys(R.by).sort((x,y)=>R.by[y]-R.by[x]).forEach((x,i)=>{[i?"":b.nume,siteName(x),R.by[x]].forEach((v,j)=>{const c=ws.getRow(r).getCell(j+1);c.value=v;c.border=BORD;c.font=XF(j===0)});r++});
+    [b.nume+" – total","",R.days].forEach((v,j)=>{const c=ws.getRow(r).getCell(j+1);c.value=v;c.border=BORD;c.font=XF(1);c.fill=FILL("FFFEF3C7")});r++});
+  if(!bs.length){ws.getCell(r,1).value="Nicio zi lucrată în această lună.";ws.getCell(r,1).font={name:"Calibri",size:10,italic:true};r++}
+  r++;ws.getCell(r,1).value="Zilele în care subantreprenorul a fost marcat „a lucrat”, pe șantierul ales în acea zi.";ws.getCell(r,1).font={name:"Calibri",size:9,italic:true};
+  const wz=wb.addWorksheet("Zile");[12,28,28].forEach((w,i)=>wz.getColumn(i+1).width=w);head(wz,1,["Data","Subantreprenor","Șantier"]);let rz=2;
+  for(let d=1;d<=N;d++){const s=DS(p[0],p[1],d);bs.forEach(b=>{if(!subWorked(b.id,s))return;[roDate(s),b.nume,siteName(siteOf(b.id,s))].forEach((v,j)=>{const c=wz.getRow(rz).getCell(j+1);c.value=v;c.border=BORD;c.font=XF()});rz++})}
+  await saveXlsx(wb,"Subantreprenori "+curYM+".xlsx")}
 async function doBackup(){try{const r=await SCV.saveFile("copie prezenta "+todayStr()+".json",JSON.stringify({exportat:todayStr(),setari:S,concedii:L,luni:months},null,1),"application/json");if(r!=="cancelled")toast("Copie făcută")}catch(e){toast("Nu s-a putut: "+((e&&e.message)||e))}}
 
 /* ============ pornire ============ */
@@ -649,7 +749,7 @@ function applyDoc(path,data){
   try{
     ME=await SCV.gate({name:"Prezență SCV",sub:"Pontaj, salarii, șantiere"});
     document.querySelector("header").prepend(SCV.accountButton({pending:()=>store?store.pending():0}));
-    store=SCV.store("prezenta",{onStatus:setSaveLbl,onRemote:(p,d)=>{applyDoc(p,d);render()},onAuthLost:()=>{SCV.gate({name:"Prezență SCV",sub:"Sesiunea a expirat – intră din nou. Ce ai marcat rămâne pe telefon și se trimite după intrare."}).then(u=>{ME=u;store.resume()})}});
+    store=SCV.store("prezenta",{pullFirst:true,onStatus:setSaveLbl,onRemote:(p,d)=>{applyDoc(p,d);render()},onAuthLost:()=>{SCV.gate({name:"Prezență SCV",sub:"Sesiunea a expirat – intră din nou. Ce ai marcat rămâne pe telefon și se trimite după intrare."}).then(u=>{ME=u;store.resume()})}});
     msg("Se încarcă datele…");
     let r=await store.load();
     if(!Object.keys(r.docs).length&&!r.offline){const n=await SCV.claimSeed();if(n)r=await store.load()}
