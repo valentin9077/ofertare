@@ -44,7 +44,18 @@ const STARI = { lucru: "în lucru", trimisa: "trimisă", castigata: "câștigat�
 /* domeniile pe care nu le face oricine: la aducerea unei liste întreb dacă le ofertezi */
 const DOMQ = { v: "Ventilație", c: "Climatizare", e: "Electrice", g: "Gaze", p: "Săpături și terasamente" };   // domeniile pe care poate nu le faci: la aducerea unei liste pornesc oprite, până spui tu altfel
 const DOMALL = { s: "Sanitare", t: "Termice", h: "Hidranți", v: DOMQ.v, c: DOMQ.c, g: DOMQ.g, e: DOMQ.e, p: DOMQ.p, x: "Probe, demontări și alte lucrări", n: "Alte poziții (nerecunoscute)" }, DOMORD = "sthvcgepxn";
-const domKey = x => OF.domainOf(x.den, x.um) || "n";
+/* capitolele puse de aplicație („după felul lucrării”); la cele luate din fișier (cap = cap0) nu umblu */
+const AUTOCAP = new Set(OF.CAPS.map(c => c[0]).concat(["Instalații sanitare", "Instalații termice"]));
+const capFix = x => { if (!AUTOCAP.has(x.cap) || x.cap === x.cap0) return x.cap; const n = OF.autoCap(x.den, x.cap0 || ""); return AUTOCAP.has(n) ? n : x.cap; };
+/* mută pozițiile puse greșit de o versiune mai veche (ex. „Clapetă de sens” la Ventilație); capitolele cu sumă scrisă de tine sau trecute la „nu ofertez” rămân cum sunt */
+function rechap(s) {
+  const keep = new Set(s.rows.filter(r => r.k === "c" && (r.ov > 0 || r.no)).map(r => r.cap)); let n = 0;
+  for (const x of s.items) { const c = capFix(x); if (c !== x.cap && !keep.has(c) && !keep.has(x.cap)) { x.cap = c; n++; } }
+  if (n) { syncRows(s); s.rows = s.rows.filter(r => r.k !== "c" || r.ov > 0 || r.no || s.items.some(i => i.cap === r.cap)); }
+  return n;
+}
+/* domeniul unei poziții: după text; ce nu se recunoaște ia domeniul capitolului Ventilație / Climatizare */
+const domKey = x => OF.domainOf(x.den, x.um) || ({ "Ventilație": "v", "Climatizare": "c" })[capFix(x)] || "n";
 const domGroups = xs => { const g = {}; xs.forEach(x => { const d = domKey(x); (g[d] = g[d] || []).push(x); }); const o = {}; DOMORD.split("").forEach(k => { if (g[k]) o[k] = g[k]; }); return o; };
 const domDef = k => DOMQ[k] ? !!(FIRMA.dom || {})[k] : true;   // cum pornește comutatorul la o listă nouă: sanitare, termice, hidranți mereu pornite; ventilație, climatizare… cum ai răspuns ultima dată (prima dată oprite)
 /* unitatea pentru „aceeași denumire”: „ans”/„sistem” (o sumă pe tot) nu se amestecă cu „buc” */
@@ -1000,10 +1011,11 @@ ACT.menu = () => {
     op("del", "", "trash-2", "Șterge oferta", "Se șterge de tot, de pe telefon și de pe laptop."));
 };
 /* aceeași întrebare ca la aducerea listei, pentru o ofertă deja făcută */
-ACT.domq = () => { const dq = domGroups(st.items);
-  sheet(h3("Ce ofertezi din listă?") + '<p class="s">Lasă pornit doar ce ofertezi. Restul rămân în listă, dar nu intră în ofertă și nu apar ca „fără preț”.</p>' + Object.keys(dq).map(k => sw("dq_" + k, DOMALL[k] + " · " + plural(dq[k].length, "o poziție", "poziții"), dq[k].some(x => !isNo(x)))).join("") + '<button class="pri" data-a="domqok">Gata</button>'); DQ = { dq, old: 1 }; };
-ACT.domqok = () => { if (!DQ) { closeOvl(); return; } const dq = DQ.dq, on = {}; for (const k in dq) on[k] = isOn("dq_" + k); DQ = null; closeOvl(); FIRMA.dom = FIRMA.dom || {}; for (const k in dq) if (DOMQ[k]) FIRMA.dom[k] = on[k] ? 1 : 0; saveFirma();
-  undoable("Am schimbat ce ofertezi.", () => { const back = []; for (const k in dq) dq[k].forEach(x => { if (on[k]) { if (isNo(x)) { setNo(x, 0); back.push(x); } } else x.no = 1; }); autoMatch(back.filter(x => !(x.pret > 0))); }); };
+ACT.domq = () => { const dq = domGroups(st.items), init = {};   // un domeniu amestecat (unele poziții ofertate, altele nu) pornește cum ai răspuns ultima dată
+  sheet(h3("Ce ofertezi din listă?") + '<p class="s">Lasă pornit doar ce ofertezi. Restul rămân în listă, dar nu intră în ofertă și nu apar ca „fără preț”.</p>' + Object.keys(dq).map(k => { const on = dq[k].some(x => !isNo(x)), mix = on && dq[k].some(x => isNo(x)); init[k] = mix && DOMQ[k] ? domDef(k) : on; return sw("dq_" + k, DOMALL[k] + " · " + plural(dq[k].length, "o poziție", "poziții"), init[k]); }).join("") + '<button class="pri" data-a="domqok">Gata</button>'); DQ = { dq, old: 1, init }; };
+ACT.domqok = () => { if (!DQ) { closeOvl(); return; } const dq = DQ.dq, init = DQ.init || {}, on = {}; for (const k in dq) on[k] = isOn("dq_" + k); DQ = null; closeOvl(); FIRMA.dom = FIRMA.dom || {}; for (const k in dq) if (DOMQ[k]) FIRMA.dom[k] = on[k] ? 1 : 0; saveFirma();
+  undoable("Am schimbat ce ofertezi.", () => { rechap(st); const back = []; for (const k in dq) { if (on[k] && init[k]) continue;   // domeniu lăsat pornit: pozițiile trecute de tine la „nu ofertez” rămân așa
+    dq[k].forEach(x => { if (on[k]) { if (isNo(x)) { setNo(x, 0); back.push(x); } } else x.no = 1; }); } autoMatch(back.filter(x => !(x.pret > 0))); }); };
 ACT.rematch = () => { closeOvl(); let m; undoable("Am pus din nou prețurile.", () => { m = autoMatch(); }); };
 /* meniul unei oferte direct din listă */
 ACT.lmenu = el => { const id = el.dataset.id, s0 = DOCS["p/" + id], e = entry(id); if (!s0) return; LM = id;
