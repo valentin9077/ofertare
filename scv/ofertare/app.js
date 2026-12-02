@@ -32,6 +32,10 @@ const fileSafe = s => String(s || "").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/
 /* ---------- starea aplicației ---------- */
 let store = null, ME = null, booted = false, DOCS = {}, IDX = { list: [] }, FIRMA = {}, PIATA = null;
 let catalog = [], BASE_CAT = [], pcat = [], REF = [], nextCatId = 1, catDirty = false, PX = null, TAR = null;
+/* 02.12.2026: prețurile propuse de Claude din alte prețuri sau din piață nu sunt ale tale și nu intră în listă (nici dacă un aparat vechi le mai trimite).
+   Rămân cele propuse din norma de deviz: se pun ca „din normă”, de verificat, până pui tu prețul. */
+const PROPX = /^propus \d{2}\.\d{2}\.\d{4}.*– din (prețurile tale|piață)/, PROPN = /^propus \d{2}\.\d{2}\.\d{4}.*– din normă/;
+const cleanCat = a => (a || []).filter(c => !PROPX.test(String(c.sec || "")));
 let CUR = "", st = null;                 // oferta deschisă (același obiect ca DOCS["p/"+CUR])
 let VIEW = { name: "list" }, SAVED = "", SAVEDW = false, AFTER = null;
 const DEF_NU = ["TVA", "legături electrice"].join("\n");
@@ -191,7 +195,7 @@ const inLucru = s => (s.proj.stare || "lucru") === "lucru";
    Nu le șterg eu: oferta primește propunerea, iar la „Aplică” prețul se scoate sau, dacă ai un preț al tău potrivit, se pune acela. */
 let GONEL = null;
 const goneLabs = () => { const its = (DOCS.ref && DOCS.ref.items) || []; if (!GONEL || GONEL.d !== its) GONEL = { d: its, s: new Set(its.filter(r => r.s !== "s").map(r => (r.pr || "ofertă veche") + (r.an ? ", " + r.an : ""))) }; return GONEL.s; };
-const isGone = i => !i.no && i.pret > 0 && i.src === "cat" && !i.conf && !i.ap && (i.lv === 5 || i.lab === "piață" || /^bugete de antreprenor/.test(i.lab || "") || goneLabs().has(String(i.lab || "").split(" · adus la zi")[0]));
+const isGone = i => !i.no && i.pret > 0 && i.src === "cat" && !i.conf && !i.ap && ((i.lv >= 3 && i.lv <= 5) || (i.lv >= 1 && i.lv <= 2 && typeof i.catId !== "number") || i.lab === "piață" || /^bugete de antreprenor/.test(i.lab || "") || goneLabs().has(String(i.lab || "").split(" · adus la zi")[0]));
 const noPrice = i => !i.no && !(i.pret > 0);
 /* nk = normele de deviz care erau în cont când s-au pus prețurile ofertei. Dacă între timp au apărut norme, pozițiile fără preț care au acum normă intră și ele în propunere. */
 const needProp = s => !!(s && s.items && s.items.length && inLucru(s) && (s.mv !== OF.MV || s.items.some(isGone) || (NORME && s.nk !== nrmVer() && s.items.some(noPrice))));
@@ -247,11 +251,23 @@ function normFill(it) {
   if (!NORME || !it || !String(it.den || "").trim()) return null; const T = tarif(), F = tarifFirma(); if (!F.tintaSet || !(F.tinta > 0)) return null;
   if (!APC || APC.T !== T || APC.N !== NORME || APC.t !== F.tinta) APC = { T, N: NORME, t: F.tinta, c: new Map() };
   const key = it.den + "|" + it.um + "|" + (it.cod || "") + "|" + (it.cap0 || it.cap || ""); if (APC.c.has(key)) return APC.c.get(key);
-  let r = null, o = null; try { r = OF.priceItem(it, T); } catch (e) { r = 1; }
+  let r = null, o = null; try { r = ownExact(it, T); } catch (e) { r = 1; }
   if (!r) { const n = normOf(it), L = normLei(n); if (n && L > 0) o = { p: L, lv: 6, why: "norma de deviz " + n.x[0] + ": " + fq(n.ore) + " ore de om pe " + (it.um || "unitate") + ", la " + fmt(F.tinta) + " lei pe om-zi", lab: "normă de deviz", id: null }; }
   APC.c.set(key, o); return o;
 }
-const autoPrice = (it, T) => OF.priceItem(it, T) || normFill(it);
+/* 02.12.2026, cerut de Valentin („strict doar Deviz”): prețul se pune singur DOAR când denumirea e identică cu una din lista ta de prețuri
+   (prețurile tale, lista ta, ce ai confirmat). Tot restul vine numai din norma de deviz (ore de om × tariful tău, „din normă”, de verificat);
+   fără normă, poziția rămâne fără preț. Ofertele vechi (Tunari, Asachi, Season…), prețurile socotite din alte prețuri și piața nu se mai pun singure. */
+let CATM = null;
+function ownExact(it, T) {
+  let r = null; try { r = OF.priceItem(it, T); } catch (e) { return null; }
+  if (!r || !(r.lv <= 2) || typeof r.id !== "number") return null;
+  if (!CATM || CATM.T !== T) CATM = { T, m: new Map(catalog.map(c => [c.id, c])) };
+  const c = CATM.m.get(r.id); if (!c || PROPX.test(String(c.sec || ""))) return null;
+  if (PROPN.test(String(c.sec || ""))) return Object.assign({}, r, { lv: 6, why: "aceeași denumire cu o normă de deviz trecută în lista ta pe 02.12.2026 (ore de om × tariful tău), de verificat", lab: "normă de deviz" });
+  return r;
+}
+const autoPrice = (it, T) => ownExact(it, T) || normFill(it);
 /* „Idem, 1''”, „Idem Diametrul: 50 mm”, „Dtto D=32”: rândul spune doar ce se schimbă față de rândul de deasupra. La căutarea prețului
    folosesc denumirea de deasupra (fără mărimea ei) + ce scrie pe rândul „Idem”. Denumirea din ofertă rămâne exact ca în listă. */
 const IDEMRE = /^\W*(?:idem|dtto|ditto|ca mai sus|la fel)\b[\s,.:;-]*/i;
@@ -279,7 +295,8 @@ function learn(it) {
   if (!(it.pret > 0) || !String(it.den || "").trim()) return;
   const k = OF.keyOf(it.den), f = umK(it.um); let c = catalog.find(x => x.learned && OF.keyOf(x.den) === k && umK(x.um) === f);
   const h = { p: +it.pret, d: todayIso(), o: st ? nameOf(st, entry(CUR)) : "" };
-  if (c) { if (+c.pret !== +it.pret || !(c.h || []).length) c.h = [h].concat((c.h || []).filter(x => !(x.d === h.d && x.o === h.o))).slice(0, 6); c.pret = +it.pret; }
+  if (c) { if (/^propus /.test(String(c.sec || ""))) c.sec = "";   // ai pus tu prețul: nu mai e „propus din normă”, e al tău
+    if (+c.pret !== +it.pret || !(c.h || []).length) c.h = [h].concat((c.h || []).filter(x => !(x.d === h.d && x.o === h.o))).slice(0, 6); c.pret = +it.pret; }
   else catalog.push(c = { id: newCatId(), dom: "ÎNVĂȚAT", sec: "", den: it.den, desc: "", um: it.um, pret: +it.pret, learned: true, h: [h] });
   if (it.pz) c.pz = Object.assign({}, it.pz); else if (c.pz && Math.abs(OF.prodPret(c.pz.t, c.pz.o, c.pz.q) - +it.pret) >= 0.005) delete c.pz;   // prețul din „câte faci pe zi” merge cu el
   catDirty = true; rebuildCat();
@@ -440,7 +457,7 @@ function checkOffer() {
   if (nest) out.push({ t: plural(nest, "Un preț e estimat și nevăzut de tine", "prețuri sunt estimate și nevăzute de tine"), s: "Sunt socotite de aplicație, nu puse de tine. Uită-te peste ele înainte să trimiți.", b: [["go", "#/o/" + CUR + "/verifica", "Verifică"]] });
   // prețuri ieșite din tipar față de prețurile tale pentru aceeași lucrare
   const T = tarif(), odd = [];
-  of.forEach(it => { if (!(it.pret > 0) || (it.src === "cat" && !it.conf)) return; let r = null; try { r = OF.priceItem({ den: it.den, um: it.um, cap0: it.cap0, cap: it.cap }, T); } catch (e) { }
+  of.forEach(it => { if (!(it.pret > 0) || (it.src === "cat" && !it.conf)) return; let r = null; try { r = ownExact({ den: it.den, um: it.um, cap0: it.cap0, cap: it.cap }, T); } catch (e) { }
     if (r && r.lv <= 2 && r.p > 0 && (it.pret < r.p * 0.5 || it.pret > r.p * 2)) odd.push({ it, r, d: Math.abs(it.pret - r.p) * (+it.cant || 0) }); });
   odd.sort((a, b) => b.d - a.d).slice(0, 6).forEach(o => out.push({ t: "Preț neobișnuit: " + (o.it.den.length > 60 ? o.it.den.slice(0, 60) + "…" : o.it.den), s: "În ofertă e " + fmt(o.it.pret) + " lei / " + (o.it.um || "buc") + ", iar în prețurile tale e " + fmt(o.r.p) + " lei. Poate e voit, poate e o greșeală de tastare.", b: [o.it.row != null ? ["row", o.it.row, "Deschide rândul"] : ["pos", o.it.id, "Deschide poziția"]] }));
   const nc = OF.counts(items), canal = of.reduce((a, it) => { const c = OF.classify(it.den, it.um); return a + (c && c.fam && /^teava:(pp|pvc|fonta)$/.test(c.fam) ? 1 : 0); }, 0);
@@ -639,7 +656,7 @@ function nomRows() {
   const T = tarif(); if (NX && NX.T === T && NX.n === catalog.length) return NX.rows;
   const mine = new Map(); catalog.forEach(c => { if (c.learned) mine.set(OF.keyOf(c.den) + "|" + OF.umFamily(c.um), c); });
   const rows = ((NOMEN && NOMEN.items) || []).map((x, i) => { const vars = x[3] || [], den = OF.nomLabel(x[0], x[2], vars), e = { i, fam: x[0], um: x[1], sz: x[2], vars, den, tier: x[4] || 0, s: OF.strip(den) };
-    let r = null; try { r = OF.priceItem({ den, um: x[1], fam: x[0], sz: x[2], vars }, T); } catch (err) { }
+    let r = null; try { r = ownExact({ den, um: x[1], fam: x[0], sz: x[2], vars }, T); } catch (err) { }
     e.c = mine.get(OF.keyOf(den) + "|" + OF.umFamily(x[1])) || null; e.p = r ? r.p : 0; e.lv = r ? r.lv : 0; e.why = r ? r.why : ""; e.lab = r ? r.lab || "" : "";
     if (!e.c && !r) { const nn = normOf({ den, um: x[1] }), L = normLei(nn); if (nn && L > 0 && tarifFirma().tintaSet) { r = { lv: 6 }; e.p = L; e.lv = 6; e.why = "norma de deviz " + nn.x[0] + ": " + fq(nn.ore) + " ore de om"; e.lab = "normă de deviz"; } }
     e.k = e.c ? "m" : !r ? "z" : r.lv <= 2 ? "t" : "e";   // m = pus de tine chiar aici · t = din prețurile tale · e = socotit / estimat · z = fără preț
@@ -672,8 +689,7 @@ function prdRows() { const D = PRD(); if (!D) return []; if (PDX && PDX.d === D)
   const rows = D.items.map((x, i) => ({ i, den: String(x[0] || ""), um: x[1] || "buc", n: +x[2] || 0, nl: +x[3] || 0, fam: x[4] || null, sz: x[5] == null ? null : x[5], m: Array.isArray(x[6]) ? x[6] : null, hand: !!x[7], s: OF.strip(String(x[0] || "")) }));
   PDX = { d: D, rows }; return rows; }
 function prdPrice(e) { if (e.t === TAR && e.t && e.nv === NORME) return; const T = tarif(); e.t = T; e.nv = NORME; const mine = catalog.find(c => c.learned && OF.keyOf(c.den) === OF.keyOf(e.den) && umK(c.um) === umK(e.um));   // o sumă pe tot („ans”, „lot”) nu e prețul pe bucată al aceleiași denumiri
-  e.c = mine || null; let r = null; if (!mine) { try { r = OF.priceItem({ den: e.den, um: e.um }, T); } catch (er) { } }
-  if (r && r.lv >= 4) r = null;   // la produse arăt doar prețuri sigure sau socotite din prețurile tale, nu estimări largi
+  e.c = mine || null; let r = null; if (!mine) { try { r = ownExact({ den: e.den, um: e.um }, T); } catch (er) { } }   // doar denumirea identică din lista ta; altfel norma de deviz, mai jos
   if (!mine && !r && tarifFirma().tintaSet) { const nn = normOf({ den: e.den, um: e.um }), L = normLei(nn); if (nn && L > 0) r = { p: L, lv: 6, why: "norma de deviz " + nn.x[0] + ": " + fq(nn.ore) + " ore de om" }; }   // fără preț de-al tău: prețul de montaj din norma de deviz
   e.p = mine ? +mine.pret : r ? r.p : 0; e.lv = mine ? 1 : r ? r.lv : 0; e.why = r ? r.why : ""; e.k = mine ? "m" : !r ? "z" : r.lv <= 2 ? "t" : "e"; }
 const prdMat = e => { if (!e.m) return ""; const src = ((PRD() || {}).src || [])[e.m[1]] || ""; return fmt(e.m[0]) + (e.m[3] === "eur" ? " €" : " lei") + (src ? " (" + src + ")" : ""); };
@@ -708,7 +724,7 @@ function vPrices() {
   return `<div class="top"><div class="tt"><h1>Prețurile mele</h1></div>${stPill}</div><main>
 <button class="pri" data-a="pnew" id="bPnew">${ic("plus", 22, 2.6)}Preț nou</button>
 <button class="sec" data-a="plearn" id="bLearn" style="margin-top:10px">${ic("book-open", 18, 2.2)}Învață prețurile dintr-o ofertă veche</button>
-<p class="s" style="margin:12px 2px 0">Când aduci o listă, pun întâi prețurile tale (${n.m + n.pm}). ${n.nd ? (tarifFirma().tintaSet ? "Unde nu ai preț, pun prețul din norma de deviz (ore de om × tariful tău), marcat „din normă”, ca să-l verifici." : "Unde nu ai preț, îți arăt norma de deviz ca reper; ca s-o pun singură ca preț, trece-ți tariful pe om-zi în „Firma mea”.") : "Unde nu ai preț, poziția rămâne goală și îl pui tu."} Doar manoperă, fără materiale.</p>
+<p class="s" style="margin:12px 2px 0">Când aduci o listă, pun prețul tău doar unde denumirea e identică cu una din lista ta (${catalog.length}). ${n.nd ? (tarifFirma().tintaSet ? "În rest pun doar prețul din norma de deviz (ore de om × tariful tău), marcat „din normă”, ca să-l verifici." : "În rest îți arăt norma de deviz ca reper; ca s-o pun singură ca preț, trece-ți tariful pe om-zi în „Firma mea”.") : "În rest, poziția rămâne goală și pui tu prețul."} Fără normă, poziția rămâne fără preț. Ofertele vechi și piața nu se pun singure. Doar manoperă, fără materiale.</p>
 <div class="srch" style="margin-top:14px">${ic("search", 20, 2.2)}<input id="prq" data-i="prq" placeholder="Caută: calorifer, țeavă PPR 25, hidrant…" value="${esc(VIEW.q || "")}" autocomplete="off"></div>
 <div class="fl w">${ch("m", "Puse de mine")}${ch("pm", "Prețurile mele")}${n.nd ? ch("nd", "Devize") : ""}</div>
 ${f === "nd" ? `<p class="s" style="margin:10px 2px 0">Timpii de lucru din normele de deviz (Deviz 360, preluate pe ${esc(lunaZi(NORME.data))}): câte ore de om ia o unitate. Prețul e socotit la ${fmt(tarifFirma().tinta)} lei pe om-zi${tarifFirma().tintaSet ? " (tariful tău)" : " (costul tău; pune tariful în „Firma mea”)"}. În oferte apar lângă fiecare poziție care se potrivește.</p>` : ""}
@@ -1344,7 +1360,7 @@ function onRemote(path, data) {
   else if (path === "norme") { DOCS.norme = data; NORME = data && Array.isArray(data.items) ? data : null; TNM = null; NX = null; }
   else if (path === "produse") { DOCS.produse = data; PDX = null; }
   else if (path === "ref" || path === "ref2") { DOCS[path] = data; REF = refSure(); TAR = null; PX = null; }
-  else if (path === "catalog" && data && data.items) { catalog = data.items; nextCatId = Math.max(1, ...catalog.map(c => c.id || 0)) + 1; rebuildCat(); }
+  else if (path === "catalog" && data && data.items) { catalog = cleanCat(data.items); nextCatId = Math.max(1, ...catalog.map(c => c.id || 0)) + 1; rebuildCat(); }
   else if (path.indexOf("p/") === 0) { if (IDX.del && IDX.del[path.slice(2)]) { delete DOCS[path]; store.remove(path).catch(() => { }); return; } DOCS[path] = normSt(data); if (path === "p/" + CUR) st = DOCS[path]; const nn = dedupeNr(); if (nn) toast("Oferta a primit numărul " + nn + ": celălalt aparat luase același număr în aceeași clipă."); }
   else DOCS[path] = data;
   if (booted && !isOpen() && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render();
@@ -1361,7 +1377,7 @@ window.__of = { auto: it => autoPrice(it, tarif()), nrmVer, nrmOf: it => normOf(
     if (!Object.keys(r.docs).length) { const n = await SCV.claimSeed(); if (n) r = await store.load(); }
     DOCS = r.docs;
     BASE_CAT = (DOCS.catalog0 && DOCS.catalog0.items) || [];
-    catalog = (DOCS.catalog && DOCS.catalog.items) ? DOCS.catalog.items : BASE_CAT.map(x => Object.assign({}, x));
+    catalog = cleanCat((DOCS.catalog && DOCS.catalog.items) ? DOCS.catalog.items : BASE_CAT.map(x => Object.assign({}, x)));
     nextCatId = Math.max(1, ...catalog.map(c => c.id || 0)) + 1;
     FIRMA = DOCS.firma || {}; OF.HIST = DOCS.hist || {}; NORME = DOCS.norme && Array.isArray(DOCS.norme.items) ? DOCS.norme : null; TNM = null; REF = refSure();
     IDX = DOCS.index && Array.isArray(DOCS.index.list) ? DOCS.index : { list: [] };
