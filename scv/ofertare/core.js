@@ -326,7 +326,33 @@
   }
   /** Lista familiilor care primesc preț, pe grupe – pentru panoul „Denumiri asimilate”. */
   function famList() { return FAMS.filter(f => f[1] && (!NOMATCH.has(f[0]) || f[0] === "teava")).map(f => ({ id: f[0], label: f[0] === "teava" ? "Țeavă (pe materiale: PPR, PEX, oțel, oțel zincat, PEHD, PP, PVC, cupru)" : f[1], grp: G[f[2]], soft: SOFT.has(f[0]) })); }
-  const MV = 6;   // 02.12.2026 18:20: „să meargă pe toate fișierele” (PPR 32, PEHD 110 după material) · MV 5 02.12.2026 15:06: „doar deviz momentan” (MV 4: „strict doar Deviz”) · versiunea regulilor de potrivire; când crește, proiectele deschise își refac singure potrivirea
+  /* 03.12.2026: simbolul scris în listă vine uneori din alt catalog (ediție veche): „IA17C” e acolo boilerul de 1000–2000 l, în Deviz e un schimbător
+     de căldură de 54 de ore; „IA11A1” scris la „split”, „IA13D1#” la „perdea de aer”, „IZD07A” (vopsire) la „izolație tubolit”. Simbolul se ia doar dacă
+     denumirea din listă nu spune clar altceva: altă familie de lucrare ȘI niciun cuvânt comun cu norma. Rândurile doar cu cod („Poziția X (fără denumire…)”)
+     și resturile de text din devizele vechi („SD03A1 82 …”) rămân pe simbol, ca până acum. */
+  const SYMCLS = f => { f = f ? String(f).split(":")[0] : ""; if (!f) return "";
+    if (/^(?:vent|vent_tub_c|vent_tub_r|vent_flex)$/.test(f)) return "duct";
+    if (/^(?:rob_\w+|vana_\w+|clapeta_sens|filtru_y|aerisitor|reductor|supapa_sig|electrovana|disconector|antivibrant)$/.test(f)) return "arm";
+    if (/^(?:teava|clima_teava|tub_protectie)$/.test(f)) return "pipe";
+    if (/^(?:fiting|racord|piesa)$/.test(f)) return "fit";
+    if (/^(?:izolatie|izol_vata)$/.test(f)) return "izol";
+    return f; };
+  const SYMSTOP = new Set("montat montare montarea montaj montate montata montajul pentru avand avind care din sau prin catre cu de la pe in si ale a al ai unui unei tip buc bucata bucati ml mp mc kg diam diametru diametrul dimensiuni dimensiune dimensiunile inclusiv incl livrat gata conf confec confectionat confectionata confectionate executat executata executie lucrari lucrare instalatii instalatie instalatiei instalatiilor asim asimilat conform proiect etc mm cm toli tol cca max min nr poz pozitie ptr pt mont complet echipat echipata material manopera procurare diverse sistem".split(" "));
+  const SYMSYN = { teava: "teava", teav: "teava", tevi: "teava", tev: "teava", tub: "teava", tubur: "teava", condu: "teava", polip: "ppr", pp: "ppr", robin: "arm", vana: "arm", vane: "arm", armat: "arm", venti: "arm", calor: "radia", radia: "radia", corp: "radia", clos: "vas", wc: "vas", lavoa: "lavoa", chiuv: "lavoa", izola: "izol", izol: "izol", armaf: "izol", cochi: "izol", manso: "izol", tubul: "canal", canal: "canal", boile: "boile", pompe: "pompa", split: "clima", frigo: "clima", fir: "cabl", cabl: "cabl", recep: "sifon", sifon: "sifon", fitin: "fit", piese: "fit", piesa: "fit", cot: "fit", teu: "fit", mufa: "fit", reduc: "fit", racor: "fit", sapat: "sapat", excav: "sapat", incer: "proba", prob: "proba", proba: "proba", spala: "spala", dezin: "spala", demon: "demon", desfa: "demon", grila: "grila", anemo: "grila", difuz: "grila", clape: "clape", regis: "clape", cazan: "cazan", centr: "cazan", micro: "cazan", conto: "conto", apome: "conto", bater: "bater", filtr: "filtr", expan: "expan" };
+  const symStem = w => SYMSYN[w.slice(0, 5)] || SYMSYN[w.slice(0, 4)] || SYMSYN[w.slice(0, 3)] || w.slice(0, 4);
+  const symWords = t => strip(String(t || "")).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length >= 3 && !/^\d/.test(w) && !SYMSTOP.has(w));
+  /** false când denumirea din listă descrie clar altă lucrare decât norma găsită după simbol (altă familie și niciun cuvânt comun). */
+  function symTextOk(den, um, nden, num) {
+    const d = String(den || "").trim();
+    if (/^pozi[tț]ia \S+ \(f[aă]r[aă] denumire/i.test(d) || /^\S+\s+\d{2}\b/.test(d) || /^\S*\d\S*\d{2}\s/.test(d)) return true;
+    const d2 = d.replace(/^(?:R[Pp])?[A-Za-z][A-Za-z]{1,4}\d{2}[A-Za-z]{1,3}\d{0,3}[A-Za-z0-9]{0,3}[#%+]?(?=\s|$|[,;:(])\s*/, "");
+    const a = symWords(d2).slice(0, 12); if (a.length < 2) return true;
+    let fr = "", fn = ""; try { fr = SYMCLS(classify(d2, um).fam); fn = SYMCLS(classify(String(nden || ""), num || um).fam); } catch (e) { return true; }
+    if (!fn || fr === "gaz" || fn === "gaz" || (fr && fr === fn)) return true;
+    const b = new Set(symWords(nden).map(symStem));
+    return a.some(w => b.has(symStem(w)));
+  }
+  const MV = 7;   // 03.12.2026: simbolul din listă nu mai trece peste o denumire care spune clar altceva (IA17C boiler ≠ schimbător de 54 h) · MV 6 02.12.2026 18:20: „să meargă pe toate fișierele” (PPR 32, PEHD 110 după material) · MV 5 02.12.2026 15:06: „doar deviz momentan” (MV 4: „strict doar Deviz”) · versiunea regulilor de potrivire; când crește, proiectele deschise își refac singure potrivirea
   const dnLabel = dn => "DN" + dn + (DN_LABEL[dn] ? " (" + DN_LABEL[dn] + ")" : "");
 
   function feats(den, um) { const c = classify(den, um); return Object.assign(c, { s: strip(den), fam0: c.fam, kinds: new Set(c.fam ? [c.fam] : []), mats: new Set(c.mat ? [c.mat] : []), dia: new Set(c.dn), words: new Set() }); }
@@ -729,6 +755,6 @@
     sursa: "INS (indicele costului în construcții, clădiri rezidențiale noi, 2021 = 100), publicat de Eurostat; citit la 15.11.2026" };
   /** De câte ori a crescut costul în construcții din anul `an` până azi (1 = nu se schimbă: anul curent, un an viitor sau unul fără indice). */
   function iccFactor(an) { const y = parseInt(an, 10), v = ICC.an[y]; return y && v && y < ICC.acumAn ? ICC.acum / v : 1; }
-  const api = { normHint, QUAL, buildTarif, priceItem, nomLabel, KINDOF, domainOf, alikeOf, isLump, isBroad, CAPS, autoCap, counts, HIST, keyOf, strip, norm, feats, score, classify, famLabel, dnLabel, entryLabel, famList, MV, sizes, FAMS, G, prepCatalog, matchItem, total, chapters, risc, r2, umFamily, CAM, MINCONSTR, costZi, DIVF, prodPret, topShare, ICC, iccFactor };
+  const api = { symTextOk, normHint, QUAL, buildTarif, priceItem, nomLabel, KINDOF, domainOf, alikeOf, isLump, isBroad, CAPS, autoCap, counts, HIST, keyOf, strip, norm, feats, score, classify, famLabel, dnLabel, entryLabel, famList, MV, sizes, FAMS, G, prepCatalog, matchItem, total, chapters, risc, r2, umFamily, CAM, MINCONSTR, costZi, DIVF, prodPret, topShare, ICC, iccFactor };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.OF = api;
 })(typeof window !== "undefined" ? window : globalThis);

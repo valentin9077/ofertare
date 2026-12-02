@@ -597,8 +597,15 @@ function normBySym(it) {
        Doar sufixele 99, 82, 91, 93 (verificate pe 5.607 poziții din devizele tale vechi); „01”–„09” sunt coduri din alt catalog și nu se leagă. */
     if (i == null) { const m2 = /^(.*?[A-Z0-9])(99|82|91|93)$/.exec(s); if (m2) for (const k of [m2[1], m2[1] + "#", m2[1] + "1#", m2[1] + "1", m2[1] + "%", m2[1] + "+"]) { const j = NSYM.m.get(k); if (j != null) { i = j; suf = s; break; } } }
     if (i == null) continue;
-    const x = NORME.items[i], a = UMB(it.um), b = UMB(x[2]);
+    let x = NORME.items[i], b = UMB(x[2]); const a = UMB(it.um);
     if (a[0] !== b[0]) continue;
+    /* 03.12.2026: simbol din altă ediție a catalogului („IA17C” = boiler 1000–2000 l în listă, schimbător de căldură în Deviz): denumirea spune clar altceva.
+       Încerc variantele aceluiași simbol (IA17C1#, IA17C#…) și o iau pe cea care descrie aceeași lucrare; dacă niciuna nu se potrivește, simbolul nu se folosește. */
+    if (OF.symTextOk && !OF.symTextOk(it.den, it.um, x[1], x[2])) {
+      const bs = (suf ? suf.replace(/(?:99|82|91|93)$/, "") : s).replace(/[#%+]$/, ""); let alt = null;
+      for (const k of [bs + "1#", bs + "#", bs + "1", bs + "%", bs + "+", bs]) { const j = NSYM.m.get(k); if (j == null || j === i) continue; const y = NORME.items[j]; if (UMB(y[2])[0] === a[0] && OF.symTextOk(it.den, it.um, y[1], y[2])) { alt = j; break; } }
+      if (alt == null) continue; i = alt; x = NORME.items[i]; b = UMB(x[2]);
+    }
     const ore = +x[3] * a[1] / b[1];
     return { ore, x, lv: 1, why: "simbolul " + x[0] + " din listă" + (suf ? " (în listă scris „" + suf + "”)" : "") };
   }
