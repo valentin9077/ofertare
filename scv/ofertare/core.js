@@ -230,7 +230,7 @@
     ["pp", /\bpp\b(?!-?r)|polipropilena/], ["antiseismic", /antiseismic/], ["co2", /\bco2\b/], ["p50", /\bp ?50\b|transportabil/], ["fotocelula", /fotocel|senzor/],
     ["pluvial", /pluvial/], ["canalizare", /canaliz|menajer/], ["hidrant", /hidran|\bpsi\b|incendiu/], ["coloane", /\bcoloan/], ["de radiator", /radiator|calorifer/],
     ["lavoar", /\blavoar/], ["spalator", /\bspalator|chiuvet/], ["wc", /\bwc\b/], ["pisoar", /\bpisoar/], ["dus", /\bdus\b/], ["presemnalizare", /presemnaliz/],
-    ["motorizat", /motoriz|servomotor/], ["canelat", /canelat|victaulic|grooved/], ["interioara", /unitat\w+ interioar/], ["exterioara", /unitat\w+ exterioar/], ["dilatare", /dilatare/], ["functionare", /functionare|eficacitate/], ["solar", /\bsolar/], ["terasa", /\bteras/]];
+    ["motorizat", /motoriz|servomotor/], ["canelat", /canelat|victaulic|grooved/], ["interioara", /unitat\w+ (?:interioar|intern[ae]?\b)/], ["exterioara", /unitat\w+ (?:exterioar|extern[ae]?\b)/], ["dilatare", /dilatare/], ["functionare", /functionare|eficacitate/], ["solar", /\bsolar/], ["terasa", /\bteras/]];
 
   /* Felul fitingului / racordului: cuvântul care l-a încadrat (teu = ramificație = derivație, mufă = manșon, niplu = nipru = ștuț, dop = bușon). */
   const FITV = [["cot", /\bcot\b|\bcot(?=\d)|\bcoturi\b|\bcurb[aei]\b(?! conducatoare)/], ["teu", /\bteu\b|\bteu(?=\d)|\bram\.? (?:pp|pvc|pehd|pe)\b|\bteuri\b|\bramificati\w*|\bderivati[ei]\b|pies\w+ (?:de )?derivatie|\bcruce\b/], ["mufa", /\bmuf[ae]\b|\bmufe\b|\bmanson\w*/],
