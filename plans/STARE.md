@@ -36,3 +36,7 @@
   Preț pus singur: întâi prețurile lui; unde nu are niciunul și poziția are normă → ore × tarif (autoPrice/normFill, nivel 6 „din normă”, galben, de verificat). Doar cu tariful pus în „Firma mea”.
   Ofertele în lucru: propunerea include și pozițiile fără preț care au acum normă (s.nk = normele văzute la ultima potrivire). Nu se schimbă nimic fără „Aplică”.
   Teste: core 40+44, condiții 5, ui_surse 30/30 (cifrele ies la fel ca simularea separată /tmp/sim5.js), ui_norme fără erori, ui_flow/cond/xl/chk/fix cu și fără norme: toate trecute.
+- 02.12 Prezență: subantreprenori (cerut de Valentin) – listă separată S.subs (id „b…”), fără salariu, fără Salarii/alarme/pontaj contabil.
+  Zilele lor în aceleași foi luni/AAAA-LL (marks „P” + site); Azi (secțiune proprie + fișă), Luna (tabel cu începutul șantierului, „Cât au lucrat și unde”, Excel),
+  Șantiere (zile subantreprenori, fără cost; raport Excel), Setări (adăugare, oprire, ștergere doar fără zile + STERGE). Salvare cu pullFirst (împacă telefon + laptop).
+  Marius: salariu nou 6.500 / 9.994 de la 2026-12-01 (scris direct în bază). Teste /home/claude/work/test_subs.py: 44/44 Chrome + WebKit; calculele angajaților identice cu versiunea veche. sw.js: scv-v28.
