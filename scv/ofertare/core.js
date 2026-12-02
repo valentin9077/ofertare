@@ -98,7 +98,7 @@
     ["trapa_vizitare", "Ușă / trapă de vizitare", "x", /\b(?:usa|usi|usita|usite|trap[aei])\w*\.? (?:de )?vizitare|\bcapac\w* (?:de )?vizitare/],
     ["piesa", "Piese și accesorii (sifon, capac, furtun, rozetă, set de fixare)", "s", /^(?:sifo\w+(?! (?:de )?pardoseala)|capac\w*|furtun\w*|rozet\w+|masc[aă]\w*|picior\w*|semipicior\w*|set\w* (?:de )?(?:fixare|prindere|montaj|suruburi)|surub\w*|ventil\w* (?:de )?scurgere|ventil\w* click\w*|click-?clack|preaplin\w*)\b/],
     ["camin", "Cămin de vizitare / de vane", "s", /\bcamin\w*/],
-    ["terasament", "Săpături și terasamente", "p", /\bsapatur|\bumplutur|imprastier|compactare|\budare|excavat|sprijinir|transportul? rutier|\bpamant|\bnisip\b|banda avertizoare|band\w* (?:de )?avertizare|\bsap\.|sprijin\w*\.? ?(?:de )?maluri|geotextil|bordur[aie]\b|\bbalast|\bpietris|fir\w* trasor|band\w* semnalizatoare|\bpavaj\w*/],
+    ["terasament", "Săpături și terasamente", "p", /\bsapatur|\bumplutur|imprastier|compactare|\budare|excavat|sprijinir|transportul? rutier|\bpamant|\bnisip\b|banda avertizoare|band\w* (?:de )?avertizare|band\w* \(?gril\w*\)? (?:de )?avertiz|\bsap\.|sprijin\w*\.? ?(?:de )?maluri|geotextil|bordur[aie]\b|\bbalast|\bpietris|fir\w* trasor|band\w* semnalizatoare|\bpavaj\w*/],
     ["constructii", "Lucrări de construcții (beton, cofraj, zidărie, finisaje)", "p", /\bbeton\w*|\bcofraj|\bzidari|\btencuial|\bgips-?carton|\bglet\w*|\bfaianta|\bgresie|\bpardoseal\w* (?:din |placi|pvc|industrial|ceramic|tehnic|epoxi)|\bplinta|\bfatad\w*|\bsapa\b(?! (?:pentru |de )?(?:pardoseala|incalzire))|\bhidroizolati|\btamplari|\bfereastr|\busa\b|\busi\b|\bdulap|\bconfecti\w* metalic|\bzugrav|turnar\w* (?:de )?ciment|\bmatari? rf|\binchidere rost/],
   ["clima_teava", "Țeavă frigorifică (cupru izolat)", "c", /^ø ?\d+[.,]\d+ ?(?:mm)? ?izolat|(?:teava|tevi|conduct[ae]) (?:de |din )?cupru\b(?=.{0,70}(?:izolat|frigorific|freon|6[.,]35|9[.,]52|12[.,]7|15[.,]88|19[.,]05|22[.,]2|28[.,]6))/, "mm", /solar|agent termic|incalzir|apa (?:calda|rece|potabila)|sanitar/],   // cupru izolat la panouri solare sau încălzire = instalații termice, nu climatizare
     ["pompa_caldura", "Pompă de căldură / chiller", "t", /pomp\w+ de caldura|\bchiller|grup\w* de racire\w*|\bagreg\w*\.? (?:ar\b|de racire|apa racita)/],
@@ -108,10 +108,10 @@
     ["vent_tub_r", "Tubulatură rectangulară", "v", /tubulatur\w+ rectangular|canal\w* de aer rectangular|conduct\w+ de aer rectangular|canale drepte/],
     ["vent_flex", "Tubulatură flexibilă", "v", /tubulatur\w+ flexibil|canal\w* de aer circular flexibil|tub flexibil/, "mm"],
     ["vent_grila", "Grile și anemostate", "v", /\bgril[ae]\b|anemostat|difuzor|difuzoar|\bvalv[ae] (?:cu con|de aspiratie|aspiratie|de evacuare)|priza de (?:aer|admisie)|gur\w+ de (?:refulare|absorbtie)|ram\w+ (?:rectangular\w+ )?cu jaluzele|ram\w+ (?:rectangular|circular)\w*,? cu jaluzele|ram\w+ cu plasa|plas\w+ (?:de )?sarma/],
-    ["vent", "Ventilație (alte poziții)", "v", /tubulatur|canal\w* de aer|ventilator|\bcta\b|centrala de tratare|agregat de ventilare|recuperator|\bhota\b|\bhote\b|burduf|jacheting|piese speciale|debitului de aer|plenum|atenuator|conducte de aer|caciul\w+ (?:pt\.?|pentru) ?canal|canal\w*\.? (?:de )?aer|plafon\w* filtrant|central\w* de ventilati\w*|\bcta ?\d+\b|\btub\w* (?:de )?ventilati\w*|ventilati\w* cu recuperare|recuperare de caldura|sistem\w* de ventilati|evacuar\w* (?:a )?aer\w* viciat|introducer\w* (?:a )?aer\w* proaspat|protecti\w* mecanic\w* cu tabla|perde\w* de aer|sistem\w* circular pentru (?:introducere|evacuare)|\bumidificat\w*/],
+    ["vent", "Ventilație (alte poziții)", "v", /tubulatur|canal\w* de aer|ventilator|\bventilat (?:de )?(?:extract|evacuar|introduc|axial|centrif|tub|perete|baie)|\bcta\b|centrala de tratare|agregat de ventilare|recuperator|\bhota\b|\bhote\b|burduf|jacheting|piese speciale|debitului de aer|plenum|atenuator|conducte de aer|caciul\w+ (?:pt\.?|pentru) ?canal|canal\w*\.? (?:de )?aer|plafon\w* filtrant|central\w* de ventilati\w*|\bcta ?\d+\b|\btub\w* (?:de )?ventilati\w*|ventilati\w* cu recuperare|recuperare de caldura|sistem\w* de ventilati|evacuar\w* (?:a )?aer\w* viciat|introducer\w* (?:a )?aer\w* proaspat|protecti\w* mecanic\w* cu tabla|perde\w* de aer|sistem\w* circular pentru (?:introducere|evacuare)|\bumidificat\w*/],
     ["gaz", "Instalație de gaze", "g", /\bgaz(?:e|elor)?\b/],
     ["cablu_incalzitor", "Cablu / fir încălzitor pentru conducte (degivrare, menținere temperatură)", "t", /fir\w* incalzitor|cablu\w* (?:auto)?incalzitor|cablu\w* autoreglabil|cablu\w* (?:de )?(?:incalzire|degivrare)|sistem\w* (?:de )?degivrare|protecti\w* cu fir/],
-    ["electric", "Electrice", "e", /\bcablu|\bcabluri|\btablou\w*(?! (?:de )?(?:automatizare|comanda))|energie electrica|corp\w* de iluminat|aparat\w* de (?:comutare|iluminat)|\bups\d*\b|sursa neinteruptibila|cap terminal|\bpriz[aei]\b|canalet|\bintrerupator|\bcomutator|\bdoz[aei] (?:de )?(?:aparataj|derivatie|montaj)|\bimpamantare|\bparatrasnet|grup\w* electrogen|sistem\w* fotovoltaic|\bpanou\w* electric|\bbara verticala de distributie|\bsectie \d+ ?kv|\bcil\b|\blicenta|\bmodul\w* de conexiune|\bfirid\w*(?!.{0,40}\bgaz)|telecomunicati/],
+    ["electric", "Electrice", "e", /\brack\b|\bcabinet \d+ ?u\b|\bcablu|\bcabluri|\btablou\w*(?! (?:de )?(?:automatizare|comanda))|energie electrica|corp\w* de iluminat|aparat\w* de (?:comutare|iluminat)|\bups\d*\b|sursa neinteruptibila|cap terminal|\bpriz[aei]\b|canalet|\bintrerupator|\bcomutator|\bdoz[aei] (?:de )?(?:aparataj|derivatie|montaj)|\bimpamantare|\bparatrasnet|grup\w* electrogen|sistem\w* fotovoltaic|\bpanou\w* electric|\bbara verticala de distributie|\bsectie \d+ ?kv|\bcil\b|\blicenta|\bmodul\w* de conexiune|\bfirid\w*(?!.{0,40}\bgaz)|telecomunicati/],
     // --- lucrări
     ["demontare", "Demontări", "x", /\bdemonta|dezafect/],
     ["proba", "Probe de presiune / etanșeitate / funcționare", "x", /\bprob[ae]?\b|\bprobei\b|incercar\w+ (?:la )?presiune/],
@@ -251,12 +251,16 @@
     if (fam && (at > HEAD || (EQUIP.has(fam[0]) && at > 14))) fam = null;
     // o poziție care vorbește de split/VRF/freon ori de tubulatură de aer ține de climatizare / ventilație, orice cuvânt ar avea la început
     const h90 = t.slice(0, 90);
-    let grpOver = null; const work = fam && /^(pif|proba|spalare|demontare|eticheta)$/.test(fam[0]);   // „PIF VRF”, „Demontare tubulatură”: rămân punere în funcțiune / demontare (nu primesc preț de montaj), dar țin de climatizare / ventilație
+    let grpOver = null; const work = fam && /^(pif|proba|spalare|demontare|eticheta|reglaj_inst)$/.test(fam[0]);   // „PIF VRF”, „Demontare tubulatură”: rămân punere în funcțiune / demontare (nu primesc preț de montaj), dar țin de climatizare / ventilație
     if (fam && fam[2] !== "c" && /\b(?:mono|multi)?split\b|\bvrf\b|\bvrv\b|freon|frigorific/.test(h90)) { if (work) grpOver = "c"; else fam = FAM.clima; }
-    else if (fam && fam[2] !== "v" && /tubulatur(?!\w* (?:de |pentru )?incalzire)|conduct\w+ de aer|\bcta\b|gur\w+ de aer/.test(h90)) { if (work) grpOver = "v"; else fam = FAM.vent; }
-    if (work && !grpOver) { if (/climatiz|aer\w* conditionat|conditionar\w+ a aerului|\bchiller/.test(h90)) grpOver = "c"; else if (/ventila(?:tie|tii|tiei|tor|toare|toarelor|re\b)|\bhot(?:a|e|ei|elor)\b|desfumar|presurizar/.test(h90)) grpOver = "v"; }   // „PIF instalații de ventilație, climatizare…”, „Demontare ventilator hote”
-    if (fam && !grpOver && (fam[0] === "senzor" || fam[0] === "automatizare")) { if (/climatiz|\bsplit\b|\bvrf\b|\bvrv\b/.test(h90)) grpOver = "c"; else if (/ventila(?:tie|tii|tor)|\bcta\b/.test(h90)) grpOver = "v"; }   // automatizarea / senzorii ventilației țin de ventilație
+    else if (fam && fam[2] !== "v" && fam[2] !== "c" && !(fam[0] === "pompa" && !/tubulatur|conduct\w+ de aer|gur\w+ de aer/.test(h90)) && /tubulatur(?!\w* (?:de |pentru )?incalzire)|conduct\w+ de aer|\bcta\b|gur\w+ de aer/.test(h90)) { if (work) grpOver = "v"; else fam = FAM.vent; }   // pompa de la bateriile CTA rămâne pompă (lucrare de apă)
+    if (work && !grpOver && !/incalzir|sanitar|\btermic|\bapa\b|hidrant/.test(h90)) { if (/climatiz|aer\w* conditionat|conditionar\w+ a aerului|\bchiller/.test(h90)) grpOver = "c"; else if (/ventila(?:tie|tii|tiei|tor|toare|toarelor|re\b)|\bvent\.? ?mecanic|\bhot(?:a|e|ei|elor)\b|desfumar|presurizar/.test(h90)) grpOver = "v"; }   // „PIF instalații de ventilație, climatizare…”, „Demontare ventilator hote”
+    if (fam && !grpOver && (fam[0] === "senzor" || fam[0] === "automatizare")) { const t160 = t.slice(0, 160); if (/climatiz|\bsplit\b|\bvrf\b|\bvrv\b/.test(t160)) grpOver = "c"; else if (/ventila(?:tie|tii|tor)|\bcta\b/.test(t160)) grpOver = "v"; }   // automatizarea / senzorii ventilației țin de ventilație
     if (fam && !grpOver && fam[2] !== "v" && /presurizar|desfumar|\blift\w*\b.{0,40}\b\d+ ?pa\b/.test(t.slice(0, 160))) grpOver = "v";   // traductor/senzor pentru presurizarea liftului: ventilație (prețul rămâne al familiei lui)
+    if (fam && !grpOver && /stinger\w* (?:automat\w* )?(?:a )?incendi|stingere automata/.test(h90)) grpOver = "h";
+    if (fam && !grpOver && fam[2] !== "c" && /cupru/.test(t) && /(?:^|[^\d.,])(?:6[.,]35|9[.,]52|12[.,]7|15[.,]88?|19[.,]05?|22[.,]2|28[.,]6|34[.,]9|41[.,]3)(?![\d])/.test(t)) grpOver = "c";   // cupru în țoli (6,35 / 9,52 / 12,7 … mm) = țeavă frigorifică, chiar dacă devizul folosește norma de încălzire   // stingere la hotă = PSI, nu ventilație
+    if (fam && !grpOver && /\bcondens\w*\b/.test(h90) && /climatiz|\bsplit\b|\bvrf\b|\bvrv\b|unitat\w* (?:interioar|intern)/.test(h90)) grpOver = "c";   // pompă / conductă de condens de la aparatele de climatizare
+    if (fam && !grpOver && fam[0] === "clapeta_sens" && /antiretur/.test(h90) && !/\bpn ?\d|\d ?\/ ?\d|\d ?"|\bapa\b|pvc|\bpp\b|\bpe\b|canaliz|valplast|fonta|alama|filet|flans|\bdn ?\d/.test(h90)) grpOver = "v";   // „Clapetă antiretur D=100 mm” fără nimic de apă = clapetă de aer
     const o = { t, fam: fam ? fam[0] : null, grp: fam ? (grpOver || fam[2]) : null, um: umFamily(um), dn: [], mat: null, thick: null, rad: null, mm: null, vars: [] };
     if (!fam) return o;
     let cls = "metal";
@@ -600,7 +604,10 @@
     return r;
   }
   /** Domeniul unei poziții (s, t, h, v, c, g, e, p, x) – pentru „ce ofertez din lista asta”. */
-  function domainOf(den, um) { const c = classify(den, um); return c.grp || ""; }
+  function domainOf(den, um) { const c = classify(den, um); if (c.grp) return c.grp; const t = c.t || "";   // fără familie: după cuvintele clare (titluri, vacuumare, agent frigorific)
+    if (/frigorific|refrigerant|freon|\bvrv\b|\bvrf\b|vacuumar/.test(t) || (/climatiz|aer\w* conditionat/.test(t) && !/incalzir|sanitar|\btermic|\bapa\b/.test(t))) return "c";
+    if (/\bventila(?:re|tie|tii|toare|tor)\b|tubulatur|\bcta\b|\bvent\.? ?mecanic/.test(t) && !/coloan|canaliz|caciul|aerisir/.test(t)) return "v";
+    return ""; }
   function total(it, adaos) { return it.no ? 0 : r2((+it.cant || 0) * r2((+it.pret || 0) * (1 + (adaos || 0) / 100))); }
 
   function chapters(items, adaos) {
@@ -626,17 +633,20 @@
   const CAPS = [
     ["Hidranți", /hidrant|stingator|pichet|stingere|sprinkl/],
     ["Instalații ventiloconvectoare", /ventiloconvector|ventilo-?convector|caseta (de )?(perete|tavan|pardoseala)|\bcasete\b/],
-    ["Climatizare", /clima|split|multisplit|\bvrf\b|agent frigorific|cupru(?=.{0,80}(?:frigorific|freon|izolat(?!.{0,160}(?:solar|agent termic|incalzir))))|unitat\w* (?:interioar|exterioar|intern|extern)\w*/, /pomp\w+ de caldura|aer[ -]?apa|hidro-?split|hidro-?tank|(?=.*cupru)(?=.*(?:incalzir|solar|agent termic|apa calda|\btur\b|\bretur\b))(?!.*(?:freon|frigorific|split|vrf|vrv))/],   // cupru doar ca țeavă frigorifică, nu „electrovană din cupru” sau cupru la panouri solare
-    ["Ventilație", /ventilat|tubulatura|grila|anemostat|clapeta(?! (?:de )?(?:sens|retinere)\b)(?!.{0,80}\bpn ?\d)|difuzor|recuperator|\bhota\b|atenuator/, /caciul\w* de ventila|coloan\w* de (?:aerisire|ventilare)|canalizar|clapet\w*.{0,40}(?:\d ?\/ ?\d|\d ?")/],   // „clapetă de sens”, cu PN sau în țoli = armătură de apă; căciula coloanei de canalizare = sanitare
+    ["Climatizare", /climatiz|\bclima\b|split|multisplit|\bvrf\b|agent frigorific|cupru(?=.{0,80}(?:frigorific|freon|izolat(?!.{0,160}(?:solar|agent termic|incalzir))))|unitat\w* (?:interioar|exterioar|intern|extern)\w*/, /pomp\w+ de caldura|aer[ -]?apa|hidro-?split|hidro-?tank|(?=.*cupru)(?=.*(?:incalzir|solar|agent termic|apa calda|\btur\b|\bretur\b))(?!.*(?:freon|frigorific|split|vrf|vrv))/],   // cupru doar ca țeavă frigorifică, nu „electrovană din cupru” sau cupru la panouri solare
+    ["Ventilație", /ventilat|ventilar|tubulatura|grila|anemostat|clapeta(?! (?:de )?(?:sens|retinere)\b)(?!.{0,80}\bpn ?\d)|difuzor|recuperator|\bhota\b|atenuator/, /caciul\w* de ventila|caciul\w*.{0,40}coloan|coloan\w* de (?:aerisire|ventilare)|canalizar|pomp\w+ de caldura|clapet\w*.{0,40}(?:\d ?\/ ?\d|\d ?")/],   // „clapetă de sens”, cu PN sau în țoli = armătură de apă; căciula coloanei de canalizare = sanitare
     ["Cameră tehnică (centrală, panouri solare, pompe)", /centrala termica|panou(ri)? solar|boiler|hidrofor|grup(uri)? (de )?pompare|\bpompa|vas (de )?expansiune|distribuitor|colector|cazan|schimbator|rezervor|separator|bazin|statie|dedurizator|lampa uv|apometru|electrovana|pachet sistem solar/, /rezervor\w* (?:de )?(?:apa )?(?:pentru )?wc|rezervor\w* wc|\bwc\b.{0,30}rezervor/],
     ["Pluviale", /pluvial|burlan|jgheab/],
     ["Instalații termice", /calorifer|radiator|incalzire|pe-?x|pardoseala|convector|agent termic|termostat/],
     ["Instalații sanitare", /sanitar|lavoar|\bwc\b|pisoar|\bdus\b|cada|chiuveta|bideu|apa (rece|calda|potabila)|\bppr\b|pehd|canalizare|menajer|pvc-kg/],
   ];
   function autoCap(den, sheetCap) {
-    const s = strip(den);
-    for (const [name, re, no] of CAPS) if (re.test(s) && !(no && no.test(s))) return name;
-    const g = classify(den, "").grp;   // fără cuvânt de capitol: ventilația și climatizarea (ex. PIF, demontări, presurizare) stau la capitolul lor, ca să cadă împreună când nu le ofertezi
+    const s = strip(den), g = domainOf(den, ""), VC = { v: "Ventilație", c: "Climatizare" };
+    for (const [name, re, no] of CAPS) { if (!re.test(s) || (no && no.test(s))) continue;
+      if (VC[g] && name !== "Instalații ventiloconvectoare") return VC[g];   // ventilația și climatizarea stau la capitolul lor, ca să cadă împreună când nu le ofertezi
+      if (g && !VC[g] && (name === "Ventilație" || name === "Climatizare")) continue;   // o lucrare de apă / încălzire nu stă la Ventilație / Climatizare
+      return name; }
+    // fără cuvânt de capitol: ventilația și climatizarea (ex. PIF, demontări, presurizare) stau la capitolul lor, ca să cadă împreună când nu le ofertezi
     if (g === "v") return "Ventilație"; if (g === "c") return "Climatizare";
     return /sanitar/i.test(strip(sheetCap)) ? "Instalații sanitare" : "Instalații termice";
   }
