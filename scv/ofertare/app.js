@@ -247,7 +247,7 @@ function tarif() {
 /* Unde nu ai niciun preț de-al tău, dar poziția are normă de deviz, prețul vine din normă: ore de om × tariful tău (nivelul 6, „din normă”, galben, de verificat).
    Doar dacă ți-ai pus tariful pe om-zi în „Firma mea”; altfel norma rămâne reper lângă poziție și atât. Prețurile tale au mereu întâietate. */
 let APC = null;
-const nrmVer = () => NORME ? NORME.items.length + "/" + (NORME.data || "") : "";
+const nrmVer = () => NORME ? NORME.items.length + "/" + (NORME.data || "") + (NORME.nume ? "/" + Object.keys(NORME.nume).length : "") : "";   // și denumirile legate de o normă: când se adaugă, pozițiile fără preț primesc propunerea
 function normFill(it) {
   if (!NORME || !it || !String(it.den || "").trim()) return null; const T = tarif(), F = tarifFirma(); if (!F.tintaSet || !(F.tinta > 0)) return null;
   if (!APC || APC.T !== T || APC.N !== NORME || APC.t !== F.tinta) APC = { T, N: NORME, t: F.tinta, c: new Map() };
@@ -286,7 +286,7 @@ function autoMatch(only, S) {
   for (const it of (only || S.items)) {
     if (it.no) continue;
     if (it.pret > 0 && (it.src === "manual" || it.src === "file" || it.conf || it.ap)) continue;
-    it.sug = null; it.sugR = null; const r = autoPrice(ID.has(it) ? Object.assign({}, it, { den: ID.get(it) }) : it, T);
+    it.sug = null; it.sugR = null; const r = autoPrice(ID.has(it) ? Object.assign({}, it, { den: ID.get(it), den0: it.den }) : it, T);
     if (!r) { if (it.src === "cat" || it.src === "ref") { it.pret = 0; it.src = ""; } it.lv = 0; it.sugW = ""; it.lab = ""; it.catId = null; z++; continue; }
     it.pret = r.p; it.src = "cat"; it.lv = r.lv; it.sugW = r.why; it.lab = r.lab || ""; it.catId = typeof r.id === "number" ? r.id : null; it.conf = false; r.lv <= 2 ? a++ : e++;   // „verificat” e doar ce ai confirmat tu în oferta asta; prețul tău de altădată apare ca „din prețurile tale”
   }
@@ -593,11 +593,26 @@ function normBySym(it) {
   }
   return null;
 }
+/* Denumiri din listele lui legate de o normă Deviz (02.12.2026, oferta Busteni): NORME.nume = { hk("<keyOf(denumire)>|<UM>"): [simbol, ore pe UM din listă, s|p|i] }.
+   Normele au fost alese din catalogul Deviz pentru denumirea exactă din listă; orele sunt pe unitatea din listă. Prețul rămâne „din normă”, de verificat.
+   Cheia e o amprentă scurtă (nu ține textul listelor în documentul de norme). */
+const NSURE = { s: "sigur", p: "probabil", i: "asimilată, de verificat" };
+const hk = s => { let a = 0x811c9dc5, b = 0x9dc5811c; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x01000193) >>> 0; b = (b ^ (b >>> 13)) >>> 0; } return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0"); };
+function normByName(it) {
+  const M = NORME && NORME.nume; if (!M) return null;
+  if (!NSYM || NSYM.N !== NORME) normBySym({ den: "" });
+  for (const d of [it.den0, it.den]) { if (!d) continue;
+    const v = M[hk(OF.keyOf(d) + "|" + umK(it.um))]; if (!v) continue;
+    const i = NSYM.m.get(String(v[0]).toUpperCase()); if (i == null || !(+v[1] > 0)) continue;
+    return { ore: +v[1], x: NORME.items[i], lv: 1, why: "norma " + NORME.items[i][0] + " aleasă din Deviz pentru această denumire (" + (NSURE[v[2]] || "de verificat") + ")" }; }
+  return null;
+}
 function normOf(it) {
   if (!NORME || !it || !String(it.den || "").trim()) return null;
   const T = normTarif(), key = it.den + "|" + it.um + "|" + (it.cod || "") + "|" + (it.cap0 || it.cap || "");
   if (TNM.c.has(key)) return TNM.c.get(key);
   const bs = normBySym(it); if (bs) { TNM.c.set(key, bs); return bs; }
+  const bn = normByName(it); if (bn) { TNM.c.set(key, bn); return bn; }
   let r = null, o = null; try { r = OF.priceItem({ den: it.den, um: it.um, cod: it.cod, cap: it.cap, cap0: it.cap0 }, T); } catch (e) { }
   if (r && typeof r.id === "string" && r.id[0] === "n" && (r.lv <= 2 || (r.lv === 3 && !/preț general|socotit după/.test(r.why || "")))) { const x = NORME.items[+r.id.slice(1)]; if (x && (!r.fam || r.fam === x[4]) && r.p > 0 && !(/^(fiting|proba|teava:pehd)$/.test(x[4]) && /altă variantă/.test(r.why || ""))) o = { ore: r.p, x, lv: r.lv, why: r.why }; }   /* la fitinguri, la probe și la PEHD „varianta” schimbă lucrarea: un teu de PPR nu primește norma unui fiting de canalizare, proba de funcționare nu o primește pe cea de presiune, iar PEHD-ul de canalizare nu o primește pe cea de apă în pământ */
   TNM.c.set(key, o); return o;
