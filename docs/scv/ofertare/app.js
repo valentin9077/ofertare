@@ -195,7 +195,7 @@ const inLucru = s => (s.proj.stare || "lucru") === "lucru";
    Nu le șterg eu: oferta primește propunerea, iar la „Aplică” prețul se scoate sau, dacă ai un preț al tău potrivit, se pune acela. */
 let GONEL = null;
 const goneLabs = () => { const its = (DOCS.ref && DOCS.ref.items) || []; if (!GONEL || GONEL.d !== its) GONEL = { d: its, s: new Set(its.filter(r => r.s !== "s").map(r => (r.pr || "ofertă veche") + (r.an ? ", " + r.an : ""))) }; return GONEL.s; };
-const isGone = i => !i.no && i.pret > 0 && i.src === "cat" && !i.conf && !i.ap && ((i.lv >= 3 && i.lv <= 5) || (i.lv >= 1 && i.lv <= 2 && typeof i.catId !== "number") || i.lab === "piață" || /^bugete de antreprenor/.test(i.lab || "") || goneLabs().has(String(i.lab || "").split(" · adus la zi")[0]));
+const isGone = i => !i.no && i.pret > 0 && i.src === "cat" && !i.conf && !i.ap && ((i.lv >= 3 && i.lv <= 5) || (i.lv >= 1 && i.lv <= 2 && (MINE_OFF || typeof i.catId !== "number")) || i.lab === "piață" || /^bugete de antreprenor/.test(i.lab || "") || goneLabs().has(String(i.lab || "").split(" · adus la zi")[0]));
 const noPrice = i => !i.no && !(i.pret > 0);
 /* nk = normele de deviz care erau în cont când s-au pus prețurile ofertei. Dacă între timp au apărut norme, pozițiile fără preț care au acum normă intră și ele în propunere. */
 const needProp = s => !!(s && s.items && s.items.length && inLucru(s) && (s.mv !== OF.MV || s.items.some(isGone) || (NORME && s.nk !== nrmVer() && s.items.some(noPrice))));
@@ -259,13 +259,16 @@ function normFill(it) {
    (prețurile tale, lista ta, ce ai confirmat). Tot restul vine numai din norma de deviz (ore de om × tariful tău, „din normă”, de verificat);
    fără normă, poziția rămâne fără preț. Ofertele vechi (Tunari, Asachi, Season…), prețurile socotite din alte prețuri și piața nu se mai pun singure. */
 let CATM = null;
+/* 02.12.2026 15:06, cerut de Valentin: „scoate ce e de la mine, rămâne doar deviz momentan”. Prețurile tale rămân salvate (lista ta, ce ai confirmat, ce ai pus),
+   dar nu se mai pun singure: pe poziții vine doar norma de deviz. Ce scrii tu de mână într-o ofertă rămâne. Ca să revină prețurile tale, MINE_OFF = false. */
+const MINE_OFF = true;
 function ownExact(it, T) {
   let r = null; try { r = OF.priceItem(it, T); } catch (e) { return null; }
   if (!r || !(r.lv <= 2) || typeof r.id !== "number") return null;
   if (!CATM || CATM.T !== T) CATM = { T, m: new Map(catalog.map(c => [c.id, c])) };
   const c = CATM.m.get(r.id); if (!c || PROPX.test(String(c.sec || ""))) return null;
   if (PROPN.test(String(c.sec || ""))) return Object.assign({}, r, { lv: 6, why: "aceeași denumire cu o normă de deviz trecută în lista ta pe 02.12.2026 (ore de om × tariful tău), de verificat", lab: "normă de deviz" });
-  return r;
+  return MINE_OFF ? null : r;
 }
 const autoPrice = (it, T) => ownExact(it, T) || normFill(it);
 /* „Idem, 1''”, „Idem Diametrul: 50 mm”, „Dtto D=32”: rândul spune doar ce se schimbă față de rândul de deasupra. La căutarea prețului
@@ -728,7 +731,7 @@ function vPrices() {
   return `<div class="top"><div class="tt"><h1>Prețurile mele</h1></div>${stPill}</div><main>
 <button class="pri" data-a="pnew" id="bPnew">${ic("plus", 22, 2.6)}Preț nou</button>
 <button class="sec" data-a="plearn" id="bLearn" style="margin-top:10px">${ic("book-open", 18, 2.2)}Învață prețurile dintr-o ofertă veche</button>
-<p class="s" style="margin:12px 2px 0">Când aduci o listă, pun prețul tău doar unde denumirea e identică cu una din lista ta (${catalog.length}). ${n.nd ? (tarifFirma().tintaSet ? "În rest pun doar prețul din norma de deviz (ore de om × tariful tău), marcat „din normă”, ca să-l verifici." : "În rest îți arăt norma de deviz ca reper; ca s-o pun singură ca preț, trece-ți tariful pe om-zi în „Firma mea”.") : "În rest, poziția rămâne goală și pui tu prețul."} Fără normă, poziția rămâne fără preț. Ofertele vechi și piața nu se pun singure. Doar manoperă, fără materiale.</p>
+<p class="s" style="margin:12px 2px 0">${MINE_OFF ? "Deocamdată prețurile tale (" + catalog.length + ") rămân salvate aici, dar nu se pun singure: pe poziții pun doar norma de deviz." : "Când aduci o listă, pun prețul tău doar unde denumirea e identică cu una din lista ta (" + catalog.length + ")."} ${n.nd ? (tarifFirma().tintaSet ? (MINE_OFF ? "Pun" : "În rest pun") + " doar prețul din norma de deviz (ore de om × tariful tău), marcat „din normă”, ca să-l verifici." : "În rest îți arăt norma de deviz ca reper; ca s-o pun singură ca preț, trece-ți tariful pe om-zi în „Firma mea”.") : "În rest, poziția rămâne goală și pui tu prețul."} Fără normă, poziția rămâne fără preț. Ofertele vechi și piața nu se pun singure. Doar manoperă, fără materiale.</p>
 <div class="srch" style="margin-top:14px">${ic("search", 20, 2.2)}<input id="prq" data-i="prq" placeholder="Caută: calorifer, țeavă PPR 25, hidrant…" value="${esc(VIEW.q || "")}" autocomplete="off"></div>
 <div class="fl w">${ch("m", "Puse de mine")}${ch("pm", "Prețurile mele")}${n.nd ? ch("nd", "Devize") : ""}</div>
 ${f === "nd" ? `<p class="s" style="margin:10px 2px 0">Timpii de lucru din normele de deviz (Deviz 360, preluate pe ${esc(lunaZi(NORME.data))}): câte ore de om ia o unitate. Prețul e socotit la ${fmt(tarifFirma().tinta)} lei pe om-zi${tarifFirma().tintaSet ? " (tariful tău)" : " (costul tău; pune tariful în „Firma mea”)"}. În oferte apar lângă fiecare poziție care se potrivește.</p>` : ""}

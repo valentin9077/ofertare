@@ -318,7 +318,7 @@
   }
   /** Lista familiilor care primesc preț, pe grupe – pentru panoul „Denumiri asimilate”. */
   function famList() { return FAMS.filter(f => f[1] && (!NOMATCH.has(f[0]) || f[0] === "teava")).map(f => ({ id: f[0], label: f[0] === "teava" ? "Țeavă (pe materiale: PPR, PEX, oțel, oțel zincat, PEHD, PP, PVC, cupru)" : f[1], grp: G[f[2]], soft: SOFT.has(f[0]) })); }
-  const MV = 4;   // 02.12.2026: „strict doar Deviz” · versiunea regulilor de potrivire; când crește, proiectele deschise își refac singure potrivirea
+  const MV = 5;   // 02.12.2026 15:06: „doar deviz momentan” (MV 4: „strict doar Deviz”) · versiunea regulilor de potrivire; când crește, proiectele deschise își refac singure potrivirea
   const dnLabel = dn => "DN" + dn + (DN_LABEL[dn] ? " (" + DN_LABEL[dn] + ")" : "");
 
   function feats(den, um) { const c = classify(den, um); return Object.assign(c, { s: strip(den), fam0: c.fam, kinds: new Set(c.fam ? [c.fam] : []), mats: new Set(c.mat ? [c.mat] : []), dia: new Set(c.dn), words: new Set() }); }
