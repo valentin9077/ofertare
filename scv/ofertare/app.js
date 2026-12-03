@@ -50,13 +50,18 @@ const capFix = x => { if (!AUTOCAP.has(x.cap) || x.cap === x.cap0) return x.cap;
 /* mută pozițiile puse greșit de o versiune mai veche (ex. „Clapetă de sens” la Ventilație); capitolele cu sumă scrisă de tine sau trecute la „nu ofertez” rămân cum sunt */
 function rechap(s) {
   const keep = new Set(s.rows.filter(r => r.k === "c" && (r.ov > 0 || r.no)).map(r => r.cap)); let n = 0;
-  for (const x of s.items) { const c = capFix(x); if (c !== x.cap && !keep.has(c) && !keep.has(x.cap)) { x.cap = c; n++; } }
+  const sec = secOf(s.items);
+  for (const x of s.items) { const d = sec.get(x), c = SECCAP[d] && AUTOCAP.has(x.cap) && x.cap !== x.cap0 ? SECCAP[d] : capFix(x); if (c !== x.cap && !keep.has(c) && !keep.has(x.cap)) { x.cap = c; n++; } }
   if (n) { syncRows(s); s.rows = s.rows.filter(r => r.k !== "c" || r.ov > 0 || r.no || s.items.some(i => i.cap === r.cap)); }
   return n;
 }
 /* domeniul unei poziții: după text; ce nu se recunoaște ia domeniul capitolului Ventilație / Climatizare */
-const domKey = x => OF.domainOf(x.den, x.um) || ({ "Ventilație": "v", "Climatizare": "c" })[capFix(x)] || "n";
-const domGroups = xs => { const g = {}; xs.forEach(x => { const d = domKey(x); (g[d] = g[d] || []).push(x); }); const o = {}; DOMORD.split("").forEach(k => { if (g[k]) o[k] = g[k]; }); return o; };
+const domKey = (x, sec) => (sec && sec.get(x)) || OF.domainOf(x.den, x.um) || ({ "Ventilație": "v", "Climatizare": "c" })[capFix(x)] || "n";
+/* 03.12.2026: suporții, izolația, probele, etichetele… dintr-o secțiune de ventilație / climatizare a listei (cod „VENT…”, „CLIM…” sau vecinii din capitol) țin de ea */
+const secOf = xs => OF.secDomains ? OF.secDomains(xs) : new Map();
+const domGroups = xs => { const sec = secOf(xs), g = {}; xs.forEach(x => { const d = domKey(x, sec); (g[d] = g[d] || []).push(x); }); const o = {}; DOMORD.split("").forEach(k => { if (g[k]) o[k] = g[k]; }); return o; };
+const SECCAP = { v: "Ventilație", c: "Climatizare" };
+const secCap = (xs, sec) => { let n = 0; sec = sec || secOf(xs); for (const x of xs) { const d = sec.get(x); if (SECCAP[d] && AUTOCAP.has(x.cap) && x.cap !== x.cap0 && x.cap !== SECCAP[d]) { x.cap = SECCAP[d]; n++; } } return n; };
 const domDef = k => DOMQ[k] ? !!(FIRMA.dom || {})[k] : true;   // cum pornește comutatorul la o listă nouă: sanitare, termice, hidranți mereu pornite; ventilație, climatizare… cum ai răspuns ultima dată (prima dată oprite)
 /* unitatea pentru „aceeași denumire”: „ans”/„sistem” (o sumă pe tot) nu se amestecă cu „buc” */
 const umK = u => OF.umFamily(u) + (OF.isLump(u) ? "|L" : "");
@@ -1156,6 +1161,7 @@ ACT.imok = () => {
   r.tables.forEach((t, i) => { if (!IM.on[i] || !t.ok) return; meta.t[t.name] = { cols: t.cols, hr: t.headerRow, title: t.title || "" };
     if (t.kind === "sume" || t.kind === "randuri") { t.items.forEach(it => st.rows.push({ id: nextRow(), k: "r", den: it.den, um: it.um || "buc", cant: +it.cant || 1, pret: (it.neg ? -1 : 1) * (+it.pret || 0) })); add += t.items.length; return; }
     t.items.forEach(it => { if (it.neg) { st.rows.push({ id: nextRow(), k: "r", den: it.den, um: it.um || "buc", cant: +it.cant || 1, pret: -(+it.pret || 0) }); add++; return; } const cap0 = String(it.cap0 || t.title || t.name || "Listă").replace(/\s+/g, " ").slice(0, 90), x = { id: nextItem(), cap0, cap: IM.grp === "fis" ? cap0 : OF.autoCap(it.den, cap0), cod: it.cod || "", den: it.den, um: it.um || "buc", cant: +it.cant || 0, pret: +it.pret || 0, conf: false, src: it.pret > 0 ? "file" : "", f: fi, sh: it.sheet || t.name, rw: it.row || 0 }; if (r.kind !== "text") x.q0 = x.cant; if (it.hid) x.hid = 1; st.items.push(x); mine.push(x); add++; }); });
+  if (IM.grp !== "fis") secCap(mine);   // 03.12.2026: generalele din secțiunea de ventilație / climatizare a listei merg la capitolul ei
   st.files.push(meta); if (IM.buf && /^xls[xm]$/.test(r.kind || "")) FILES[CUR + "/" + fi] = { name: r.name, data: IM.buf }; syncRows(st); const hidNo = IM.hid ? [] : mine.filter(x => x.hid), m = autoMatch(mine.filter(x => !hidNo.includes(x))); hidNo.forEach(x => { x.no = 1; }); save(); closeOvl(); IM = null; render();
   const nfp = mine.filter(x => x.src === "file" && x.pret > 0).length, parts = [nfp ? nfp + " cu preț din fișier" : "", m.a ? m.a + " cu preț din prețurile tale" : "", m.e ? m.e + " estimate" : "", m.z ? m.z + " fără preț" : ""].filter(Boolean);
   const msg = (mine.length ? `Am adus ${plural(add, "o poziție", "poziții")}${parts.length ? ": " + parts.join(", ") : ""}.` : `Am adus ${plural(add, "un rând", "rânduri")}.`) + (hidNo.length ? ` ${plural(hidNo.length, "Un rând ascuns e", "rânduri ascunse sunt")} la „nu ofertez”.` : "");

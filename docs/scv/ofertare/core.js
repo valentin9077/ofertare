@@ -352,6 +352,30 @@
     const b = new Set(symWords(nden).map(symStem));
     return a.some(w => b.has(symStem(w)));
   }
+  /* 03.12.2026: pozițiile generale (suporți, izolație, probe, etichete, goluri, punere în funcțiune…) aflate într-o secțiune a listei care e clar
+     ventilație / climatizare / gaze / electrice (după prefixul codului, ex. „VENTPAR24”, „CLIMET1-25”, sau după capitolul din fișier) țin de acea secțiune.
+     Așa „fără ventilație” scoate și suporții și izolația tubulaturii, nu doar tubulatura. Întoarce Map(poziție → domeniu) doar pentru cele mutate. */
+  const SECW = new Set(["fixare", "prindere", "izolatie", "izol_vata", "etansare", "etans_foc", "eticheta", "proba", "pif", "gol", "strapungere", "reglaj_inst", "spalare", "curatire", "grund", "demontare"]);
+  function secDomains(items) {
+    const out = new Map(), info = [], STRONG = /^[sthvcgep]$/, TAKE = /^[vcge]$/, pref = new Map(), head = new Map();
+    (items || []).forEach((x, i) => { let d = "", gen = false; try { d = domainOf(x.den, x.um) || ""; } catch (e) {}
+      gen = !d || d === "x" || d === "n"; if (!gen && (d === "s" || d === "t")) { try { gen = SECW.has(String(classify(x.den, x.um).fam || "").replace(/:.*$/, "")); } catch (e) {} }
+      const m = /^[A-Za-z]{4,}/.exec(String(x.cod || "").trim()), P = m ? m[0].toUpperCase() : "", H = strip(String(x.cap0 || "").trim()) + "|" + String(x.sh || "");
+      info.push({ x, d, gen, P, H });
+      if (P) { let g = pref.get(P); if (!g) pref.set(P, g = { n: 0, c: {} }); if (!gen && STRONG.test(d)) { g.n++; g.c[d] = (g.c[d] || 0) + 1; } }
+      let h = head.get(H); if (!h) head.set(H, h = { n: 0, c: {}, seq: [] }); h.seq.push(i); if (!gen && STRONG.test(d)) { h.n++; h.c[d] = (h.c[d] || 0) + 1; } });
+    const domOf = g => { let best = "", bn = 0; for (const d in g.c) if (g.c[d] > bn) { best = d; bn = g.c[d]; } return bn >= 3 && bn / g.n >= 0.7 ? best : ""; };
+    for (const g of pref.values()) g.dom = domOf(g);
+    for (const h of head.values()) h.dom = domOf(h);
+    info.forEach((o, i) => { if (!o.gen) return; let sd = "";
+      if (o.P && pref.get(o.P).n >= 3) sd = pref.get(o.P).dom;   // secțiune după prefixul codului (VENT…, CLIM…): decide ea
+      else { const h = head.get(o.H), k = h.seq.indexOf(i); let a = "", b = "";   // fără cod: vecinii din același capitol, înainte și după
+        for (let j = k - 1; j >= 0; j--) { const q = info[h.seq[j]]; if (!q.gen && STRONG.test(q.d)) { a = q.d; break; } }
+        for (let j = k + 1; j < h.seq.length; j++) { const q = info[h.seq[j]]; if (!q.gen && STRONG.test(q.d)) { b = q.d; break; } }
+        sd = a && b ? (a === b ? a : "") : (a || b) && (a || b) === h.dom ? (a || b) : ""; }
+      if (sd && TAKE.test(sd) && sd !== o.d) out.set(o.x, sd); });
+    return out;
+  }
   const MV = 7;   // 03.12.2026: simbolul din listă nu mai trece peste o denumire care spune clar altceva (IA17C boiler ≠ schimbător de 54 h) · MV 6 02.12.2026 18:20: „să meargă pe toate fișierele” (PPR 32, PEHD 110 după material) · MV 5 02.12.2026 15:06: „doar deviz momentan” (MV 4: „strict doar Deviz”) · versiunea regulilor de potrivire; când crește, proiectele deschise își refac singure potrivirea
   const dnLabel = dn => "DN" + dn + (DN_LABEL[dn] ? " (" + DN_LABEL[dn] + ")" : "");
 
@@ -755,6 +779,6 @@
     sursa: "INS (indicele costului în construcții, clădiri rezidențiale noi, 2021 = 100), publicat de Eurostat; citit la 15.11.2026" };
   /** De câte ori a crescut costul în construcții din anul `an` până azi (1 = nu se schimbă: anul curent, un an viitor sau unul fără indice). */
   function iccFactor(an) { const y = parseInt(an, 10), v = ICC.an[y]; return y && v && y < ICC.acumAn ? ICC.acum / v : 1; }
-  const api = { symTextOk, normHint, QUAL, buildTarif, priceItem, nomLabel, KINDOF, domainOf, alikeOf, isLump, isBroad, CAPS, autoCap, counts, HIST, keyOf, strip, norm, feats, score, classify, famLabel, dnLabel, entryLabel, famList, MV, sizes, FAMS, G, prepCatalog, matchItem, total, chapters, risc, r2, umFamily, CAM, MINCONSTR, costZi, DIVF, prodPret, topShare, ICC, iccFactor };
+  const api = { secDomains, symTextOk, normHint, QUAL, buildTarif, priceItem, nomLabel, KINDOF, domainOf, alikeOf, isLump, isBroad, CAPS, autoCap, counts, HIST, keyOf, strip, norm, feats, score, classify, famLabel, dnLabel, entryLabel, famList, MV, sizes, FAMS, G, prepCatalog, matchItem, total, chapters, risc, r2, umFamily, CAM, MINCONSTR, costZi, DIVF, prodPret, topShare, ICC, iccFactor };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.OF = api;
 })(typeof window !== "undefined" ? window : globalThis);
