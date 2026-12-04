@@ -779,6 +779,41 @@
     sursa: "INS (indicele costului în construcții, clădiri rezidențiale noi, 2021 = 100), publicat de Eurostat; citit la 15.11.2026" };
   /** De câte ori a crescut costul în construcții din anul `an` până azi (1 = nu se schimbă: anul curent, un an viitor sau unul fără indice). */
   function iccFactor(an) { const y = parseInt(an, 10), v = ICC.an[y]; return y && v && y < ICC.acumAn ? ICC.acum / v : 1; }
-  const api = { secDomains, symTextOk, normHint, QUAL, buildTarif, priceItem, nomLabel, KINDOF, domainOf, alikeOf, isLump, isBroad, CAPS, autoCap, counts, HIST, keyOf, strip, norm, feats, score, classify, famLabel, dnLabel, entryLabel, famList, MV, sizes, FAMS, G, prepCatalog, matchItem, total, chapters, risc, r2, umFamily, CAM, MINCONSTR, costZi, DIVF, prodPret, topShare, ICC, iccFactor };
+  /* 04.12.2026, cerut de Valentin: piesele de tubulatură trecute pe bucată (coturi, reducții/treceri, teuri/ramificații, capace) au în Deviz normă pe mp
+     (VA04 „piesă specială gata confecționată”). Suprafața piesei se socotește din dimensiunile scrise în denumire, după principiul din SR EN 14239:
+     perimetrul secțiunii × lungimea piesei pe axă. Valori standard (cataloagele de piese EN 1505): cot dreptunghiular cu raza interioară 120 mm, cot circular
+     cu raza pe axă = diametrul, capete drepte de 30 mm; reducție fără lungime scrisă = 300 mm; teu: corpul = latura ramificației + 2 × 100 mm, ramificația 150 mm.
+     Întoarce { tip, P (perimetrul cel mai mare, mm), A (mp), how (calculul, în cuvinte) } sau null. Fără dimensiuni în denumire nu socotesc nimic. */
+  const FIT = { r: 120, e: 30, L: 300, lb: 150, tm: 100 };
+  const fq3 = x => String(Math.round(x * 100) / 100).replace(".", ",");
+  function fitArea(den, um) {
+    const u = strip(um).replace(/\./g, "");
+    if (!/^(buc|bucata|bucati|pcs|pc|bc)$/.test(u)) return null;
+    const s = strip(den);
+    if (!/(tubulatur|canal(e|ul)? (de )?(aer|ventila)|tub(uri|ul)? (de )?ventila|\bventila|\bclimatiz|\baer\b|rectangular|dreptunghiular|tabla zincat|spiro|spiral)/.test(s)) return null;
+    if (/(\bppr?\b|pp-r|\bpex|pehd|\bpvc\b|cupru|multistrat|fonta|sprinkler|hidrant|canalizar|\bapa\b|\bgaz|flexibil|plenum|grila|grilaj|anemostat|difuzor|clapet|ventilator|recuperator|atenuator|amortizor|filtru|jaluzel|priza de aer|racord flexibil|izola|camin|beton|vizitare|bransament|\bdrepte?\b|inclusiv (piese|coturi|fitinguri))/.test(s)) return null;
+    const tip = /\b(cot|coturi|curba|curbe)\b/.test(s) ? "cot" : /(reductie|reductii|reducti|trecere|schimbare de sectiune|tranzitie|adaptor)/.test(s) ? "red" : /\b(teu|teuri|ramificatie|ramificatii|derivatie)\b/.test(s) ? "teu" : /\b(capac|capace|dop)\b/.test(s) ? "cap" : "";
+    if (!tip) return null;
+    const S = [], re = /(?:^|[^\d.,x×*])(\d{2,4})\s*[x×*]\s*(\d{2,4})(?![\d.,])(?!\s*[x×*]\s*\d)|\b(?:dn?|diametru(?:l)?(?: de)?)\s*[.=:]?\s*(\d{2,4})(?![\d.,])/g; let g;
+    while ((g = re.exec(s))) { if (g[1]) { const a = +g[1], b = +g[2]; if (a >= 50 && b >= 50 && a <= 4000 && b <= 4000) S.push({ r: 1, a, b, P: 2 * (a + b) }); } else { const D = +g[3]; if (D >= 63 && D <= 2500) S.push({ r: 0, D, P: Math.PI * D }); } }
+    const s2 = /(\d{2,4})\s*[\/\-–]\s*(\d{2,4})\b/.exec(s.replace(/\b(?:dn?)\s*[.=:]?\s*(?=\d)/g, ""));   // „Ø250/200”, „d200-160”: a doua mărime la reducții/teuri circulare
+    if (S.length === 1 && !S[0].r && s2 && +s2[1] === S[0].D && +s2[2] >= 63 && +s2[2] <= 2500) S.push({ r: 0, D: +s2[2], P: Math.PI * +s2[2] });
+    if (!S.length) return null;
+    const ag = /(\d{2})\s*(?:°|º|grade\b|grd\b)/.exec(s) || /\bcot(?:uri)?\s*(?:la\s*)?(15|30|45|60|90)\b/.exec(s), al = ag && +ag[1] >= 10 && +ag[1] <= 90 ? +ag[1] : 90;
+    const lg = /\bl\s*=\s*(\d{2,4})\b/.exec(s), Lw = lg ? +lg[1] : 0;
+    const nm = x => x.r ? x.a + "×" + x.b : "Ø" + x.D, m = v => v / 1000;
+    let A = 0, Lx = 0, Pm = Math.max(...S.map(x => x.P)), how = "";
+    if (tip === "cot") { const x = S[0], R = x.r ? FIT.r + x.b / 2 : x.D; Lx = Math.PI * al / 180 * R + 2 * FIT.e; A = m(x.P) * m(Lx); Pm = x.P;
+      how = `cot ${x.r ? "dreptunghiular" : "circular"} ${nm(x)} la ${al}°: ${fq3(A)} mp (perimetrul ${fq3(m(x.P))} m × lungimea pe axă ${fq3(m(Lx))} m)`; }
+    else if (tip === "red") { if (S.length < 2) return null; const P = (S[0].P + S[1].P) / 2; Lx = Lw || FIT.L; A = m(P) * m(Lx);
+      how = `reducție ${nm(S[0])} / ${nm(S[1])}: ${fq3(A)} mp (perimetrul mediu ${fq3(m(P))} m × lungimea ${fq3(m(Lx))} m${Lw ? "" : ", lungime standard"})`; }
+    else if (tip === "teu") { const x = S[0], y = S[1] || S[0], wb = y.r ? y.a : y.D, Lm = wb + 2 * FIT.tm; A = m(x.P) * m(Lm) + m(y.P) * m(FIT.lb); Pm = x.P;
+      how = `teu ${nm(x)}${S[1] ? " cu ramificație " + nm(y) : ""}: ${fq3(A)} mp (corpul ${fq3(m(x.P))} m × ${fq3(m(Lm))} m + ramificația ${fq3(m(y.P))} m × ${fq3(m(FIT.lb))} m)`; }
+    else { const x = S[0], F = x.r ? m(x.a) * m(x.b) : Math.PI * m(x.D) * m(x.D) / 4; A = F + m(x.P) * m(FIT.e); Pm = x.P;
+      how = `capac ${nm(x)}: ${fq3(A)} mp (fața ${fq3(F)} mp + gulerul de ${FIT.e} mm)`; }
+    A = Math.round(A * 1000) / 1000; if (!(A > 0)) return null;
+    return { tip, P: Math.round(Pm), A, how };
+  }
+  const api = { fitArea, secDomains, symTextOk, normHint, QUAL, buildTarif, priceItem, nomLabel, KINDOF, domainOf, alikeOf, isLump, isBroad, CAPS, autoCap, counts, HIST, keyOf, strip, norm, feats, score, classify, famLabel, dnLabel, entryLabel, famList, MV, sizes, FAMS, G, prepCatalog, matchItem, total, chapters, risc, r2, umFamily, CAM, MINCONSTR, costZi, DIVF, prodPret, topShare, ICC, iccFactor };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.OF = api;
 })(typeof window !== "undefined" ? window : globalThis);

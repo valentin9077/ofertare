@@ -263,13 +263,13 @@ function tarif() {
 /* Unde nu ai niciun preț de-al tău, dar poziția are normă de deviz, prețul vine din normă: ore de om × tariful tău (nivelul 6, „din normă”, galben, de verificat).
    Doar dacă ți-ai pus tariful pe om-zi în „Firma mea”; altfel norma rămâne reper lângă poziție și atât. Prețurile tale au mereu întâietate. */
 let APC = null;
-const nrmVer = () => NORME ? NORME.items.length + "/" + (NORME.data || "") + (NORME.nume ? "/" + Object.keys(NORME.nume).length : "") : "";   // și denumirile legate de o normă: când se adaugă, pozițiile fără preț primesc propunerea
+const nrmVer = () => NORME ? NORME.items.length + "/" + (NORME.data || "") + (NORME.nume ? "/" + Object.keys(NORME.nume).length : "") + "/f1" : "";   // „f1”: 04.12.2026, piesele de tubulatură pe bucată socotite din mp   // și denumirile legate de o normă: când se adaugă, pozițiile fără preț primesc propunerea
 function normFill(it) {
   if (!NORME || !it || !String(it.den || "").trim()) return null; const T = tarif(), F = tarifFirma(); if (!F.tintaSet || !(F.tinta > 0)) return null;
   if (!APC || APC.T !== T || APC.N !== NORME || APC.t !== F.tinta) APC = { T, N: NORME, t: F.tinta, c: new Map() };
   const key = it.den + "|" + it.um + "|" + (it.cod || "") + "|" + (it.cap0 || it.cap || ""); if (APC.c.has(key)) return APC.c.get(key);
   let r = null, o = null; try { r = ownExact(it, T); } catch (e) { r = 1; }
-  if (!r) { const n = normOf(it), L = normLei(n); if (n && L > 0) o = { p: L, lv: 6, why: "norma de deviz " + n.x[0] + ": " + fq(n.ore) + " ore de om pe " + (it.um || "unitate") + ", la " + fmt(F.tinta) + " lei pe om-zi", lab: "normă de deviz", id: null }; }
+  if (!r) { const n = normOf(it), L = normLei(n); if (n && L > 0) o = { p: L, lv: 6, why: "norma de deviz " + n.x[0] + ": " + (n.how ? n.how + " = " : "") + fq(n.ore) + " ore de om pe " + (it.um || "unitate") + ", la " + fmt(F.tinta) + " lei pe om-zi", lab: "normă de deviz", id: null }; }
   APC.c.set(key, o); return o;
 }
 /* 02.12.2026, cerut de Valentin („strict doar Deviz”): prețul se pune singur DOAR când denumirea e identică cu una din lista ta de prețuri
@@ -630,6 +630,19 @@ function normByName(it) {
     return { ore: +v[1], x: NORME.items[i], lv: 1, why: "norma " + NORME.items[i][0] + " aleasă din Deviz pentru această denumire (" + (NSURE[v[2]] || "de verificat") + ")" }; }
   return null;
 }
+/* 04.12.2026, cerut de Valentin: coturile, reducțiile, teurile și capacele de tubulatură trecute pe bucată primesc norma Deviz a piesei speciale gata confecționate
+   (VA04, ore pe mp, după perimetrul secțiunii), înmulțită cu suprafața piesei socotită din dimensiunile din denumire (OF.fitArea). Doar când poziția nu are altă normă. Preț de verificat. */
+let NFIT = null;
+const FITCLS = P => P <= 400 ? "A" : P <= 700 ? "B" : P <= 1600 ? "C" : P <= 2500 ? "D" : P <= 4000 ? "E" : "F";
+function normByArea(it) {
+  if (!NORME || !OF.fitArea) return null; const f = OF.fitArea(it.den, it.um); if (!f || !(f.A > 0)) return null;
+  if (!NFIT || NFIT.N !== NORME) { const m = {}; NORME.items.forEach(x => { const g = /^VA04([A-F])\d\d$/i.exec(String(x && x[0] || "")); if (!g || !/piesa speciala/.test(OF.strip(x[1])) || OF.umFamily(x[2]) !== "mp" || !(+x[3] > 0)) return; (m[g[1].toUpperCase()] = m[g[1].toUpperCase()] || []).push(x); }); NFIT = { N: NORME, m }; }
+  const L = NFIT.m[FITCLS(f.P)]; if (!L || !L.length) return null;
+  const w = { cot: /\bcot\b/, red: /reductie|schimbare/, teu: /ramif/, cap: /capac/ }[f.tip], circ = /ø|d\d/.test(OF.strip(it.den)) && !/\d\s*[x×*]\s*\d/.test(OF.strip(it.den));
+  const x = L.find(y => w.test(OF.strip(y[1])) && /circ/.test(OF.strip(y[1])) === circ && /zinc/.test(OF.strip(y[1]))) || L.find(y => w.test(OF.strip(y[1]))) || L[0];
+  return { ore: Math.round(f.A * +x[3] * 10000) / 10000, x, lv: 4, how: f.how + " × " + fq(+x[3]) + " ore/mp (" + x[0] + ")",
+    why: f.how + " × norma " + x[0] + " " + fq(+x[3]) + " ore de om pe mp (piesă specială gata confecționată) – socotit din dimensiuni, de verificat" };
+}
 function normOf(it) {
   if (!NORME || !it || !String(it.den || "").trim()) return null;
   const T = normTarif(), key = it.den + "|" + it.um + "|" + (it.cod || "") + "|" + (it.cap0 || it.cap || "");
@@ -638,6 +651,7 @@ function normOf(it) {
   const bn = normByName(it); if (bn) { TNM.c.set(key, bn); return bn; }
   let r = null, o = null; try { r = OF.priceItem({ den: it.den, um: it.um, cod: it.cod, cap: it.cap, cap0: it.cap0 }, T); } catch (e) { }
   if (r && typeof r.id === "string" && r.id[0] === "n" && (r.lv <= 2 || (r.lv === 3 && !/preț general|socotit după/.test(r.why || "")))) { const x = NORME.items[+r.id.slice(1)]; if (x && (!r.fam || r.fam === x[4]) && r.p > 0 && !(/^(fiting|proba|teava:pehd)$/.test(x[4]) && /altă variantă/.test(r.why || ""))) o = { ore: r.p, x, lv: r.lv, why: r.why }; }   /* la fitinguri, la probe și la PEHD „varianta” schimbă lucrarea: un teu de PPR nu primește norma unui fiting de canalizare, proba de funcționare nu o primește pe cea de presiune, iar PEHD-ul de canalizare nu o primește pe cea de apă în pământ */
+  if (!o) { try { o = normByArea(it); } catch (e) { o = null; } }   // piesă de tubulatură pe bucată, fără altă normă: din suprafața ei
   TNM.c.set(key, o); return o;
 }
 /* Prețul din normă la tariful tău (lei pe om-zi, cel din „Firma mea”): ore × lei pe zi ÷ 8, adică același calcul ca la „Din câte faci pe zi” cu 1 om și 8/ore bucăți pe zi. */
@@ -934,7 +948,7 @@ ACT.why = el => {
     h += `<div class="wb"><small>Piața${r.data ? " · " + esc(lunaAn(r.data)) : ""}</small><b>${fmt(m.min)}–${fmt(m.max)} lei / ${esc(it.um)}</b><p>Tipic ${fmt(m.tipic)} lei · din ${nSurse(m.n)} · ${esc(r.sigur || "")}${r.tva && r.tva !== "neprecizat" ? " · " + esc(r.tva) : " · TVA nespecificat"}</p>${mp ? `<p class="mt ${mp}">Prețul tău (cu adaosul) e <b>${MKT_T[mp]}</b>.</p>` : ""}<p class="m">Reper: ${esc(r.lucrare)}</p>${r.nota ? `<p class="m">${esc(r.nota)}</p>` : ""}${sur.length ? li(sur) : ""}<p class="m">Prețurile publice sunt mai ales pentru persoane fizice și renovări; la lucrări mari folosește-le ca plafon de verificare.</p></div>`;
   }
   { const n = s === "nu" ? null : normOf(it), L = normLei(n); if (n && L > 0) { const T = tarifFirma(), np = normPos(it, n), c = it.pret > 0 ? cliPu(it) : null, k = c && L ? c.p / L : 0;
-    h += `<div class="wb"><small>Norma de deviz (Deviz 360)</small><b>${fq(n.ore)} ore de om / ${esc(it.um)} → ${fmt(L)} lei / ${esc(it.um)}</b><p>Adică ${fq(pePeZi(n))} ${esc(it.um)} pe zi de om, la ${fmt(T.tinta)} lei pe om-zi${T.tintaSet ? " (tariful tău)" : " (costul tău, fără profit)"}.</p>${np ? `<p class="mt ${np}">Prețul pentru client e <b>${NRM_T[np]}</b>${k > 0 ? " (" + fp1(k * 100) + "% din normă)" : ""}.</p>` : ""}<p class="m">${esc(normName(n.x))}${n.lv === 3 ? " · normă apropiată (altă variantă sau mărime socotită între două norme)" : ""}</p><p class="m">Normele sunt timpii oficiali de lucru din devize. Pe șantiere grele sau la înălțime lucrul merge mai încet.</p></div>`; } }
+    h += `<div class="wb"><small>Norma de deviz (Deviz 360)</small><b>${fq(n.ore)} ore de om / ${esc(it.um)} → ${fmt(L)} lei / ${esc(it.um)}</b><p>Adică ${fq(pePeZi(n))} ${esc(it.um)} pe zi de om, la ${fmt(T.tinta)} lei pe om-zi${T.tintaSet ? " (tariful tău)" : " (costul tău, fără profit)"}.</p>${np ? `<p class="mt ${np}">Prețul pentru client e <b>${NRM_T[np]}</b>${k > 0 ? " (" + fp1(k * 100) + "% din normă)" : ""}.</p>` : ""}<p class="m">${esc(normName(n.x))}${n.lv === 3 ? " · normă apropiată (altă variantă sau mărime socotită între două norme)" : ""}</p>${n.how ? `<p class="m">Socotit din dimensiuni: ${esc(n.how)}. Suprafața = perimetrul secțiunii × lungimea piesei pe axă (SR EN 14239), cu dimensiunile standard ale pieselor (EN 1505). De verificat.</p>` : ""}<p class="m">Normele sunt timpii oficiali de lucru din devize. Pe șantiere grele sau la înălțime lucrul merge mai încet.</p></div>`; } }
   const mt = matOf(it);
   if (mt) { const ss = [...new Set(mt.xs.map(x => ((PIATA.msurse || [])[x.s] || {}).titlu).filter(Boolean))]; h += `<div class="wb"><small>Material, orientativ (cu TVA)</small><b>${fmt(mt.min)}${mt.max > mt.min ? "–" + fmt(mt.max) : ""} lei / m</b><p>${plural(mt.xs.length, "un produs", "produse")}${[...new Set(mt.xs.map(x => x.marca).filter(Boolean))].length ? ": " + esc([...new Set(mt.xs.map(x => x.marca).filter(Boolean))].join(", ")) : ""} · nov. 2026</p><p class="m">${esc(ss.join(" · "))}. Prețul diferă mult după marcă; fără TVA: împarte la 1,21.</p></div>`; }
   { const z = s !== "nu" && it.pret > 0 ? pzOf(it) : null; if (z) { const zp = OF.prodPret(z.t, z.o, z.q), c = cliPu(it), ph = r2(c.p * z.q / (z.o * 8));

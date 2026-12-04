@@ -61,3 +61,17 @@ console.log(`core: ${ok} trecute, ${bad} picate`); fail.forEach(f => console.log
   eq("codul nu trece peste o lucrare recunoscută (demontare)", r2 && r2.p, 8);
   console.log(`core+cod: ${ok} trecute, ${bad} picate`); fail.forEach(f => console.log("  ✗ " + f)); process.exitCode = bad ? 1 : 0;
 }
+// 04.12.2026 – piese de tubulatură pe bucată: suprafața din dimensiuni (perimetru × lungime pe axă)
+{
+  const a = OF.fitArea("Cot tubulatura rectangulara la 90° 350x250", "buc");
+  eq("cot 350x250: cot", a && a.tip, "cot"); eq("cot 350x250: 0,534 mp", a && a.A, 0.534); eq("cot 350x250: perimetru 1200", a && a.P, 1200);
+  eq("cot circular Ø160", OF.fitArea("Cot tubulatura circulara la 90° Ø160", "pcs").A, 0.156);
+  eq("reducție 400x300/300x200", OF.fitArea("Reductie tubulatura rectangulara 400x300/300x200", "buc").A, 0.36);
+  eq("pe ml nu", OF.fitArea("Cot tubulatura rectangulara 350x250", "ml"), null);
+  eq("cot PPR nu", OF.fitArea("Cot PPR Ø20", "buc"), null);
+  eq("cămin cu capac nu", OF.fitArea("Camin BETON D.800 CU CAPAC NEVENTILAT LA FATA", "buc"), null);
+  eq("canal drept cu piese incluse nu", OF.fitArea("Canal de aer rectangular drept 300x200 mm, inclusiv piese speciale (coturi, teuri, reductii)", "buc"), null);
+  eq("fără dimensiuni nu", OF.fitArea("Cot 90 Tubulatura rectangulara din tabla", "buc"), null);
+  eq("trei dimensiuni nu", OF.fitArea("Cot tubulatura 600x300x1000", "buc"), null);
+  console.log(`core+piese tubulatură: ${ok} trecute, ${bad} picate`); fail.forEach(f => console.log("  ✗ " + f)); process.exitCode = bad ? 1 : 0;
+}
