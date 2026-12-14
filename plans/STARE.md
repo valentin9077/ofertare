@@ -43,4 +43,4 @@
 - 14.12 Prezență: tabelele din Luna își păstrează locul la orice redesenare (TWX pe tab+lună; prima deschidere a lunii curente arată ziua de azi);
   butonul „↶ Anulează” în antet: fiecare clic/schimbare care modifică S, L sau o lună intră în UNDO (max 40, 1 oră, doar în memorie – se golește la închidere);
   anularea refuză dacă documentul s-a schimbat între timp (comparație JSON cu chei sortate). Salvarea era deja imediată (cache local + trimis în 250 ms + la ascundere/închidere).
-  Teste /home/claude/work/test_undo.py 30/30 + test_subs.py 44/44, Chrome + WebKit. sw.js: scv-v29.
+  Teste /home/claude/work/test_undo.py 30/30 + test_subs.py 44/44, Chrome + WebKit. sw.js: scv-v39.
