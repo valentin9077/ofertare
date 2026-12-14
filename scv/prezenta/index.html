@@ -91,10 +91,12 @@ tr.tot td{font-weight:700;background:var(--bg)}
 @media(min-width:700px){.pr .grid2{grid-template-columns:1fr 1fr}}
 .grid3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
 @media(max-width:520px){.grid3{grid-template-columns:1fr 1fr}}
+.st.undo{border:0;cursor:pointer;color:var(--ink);font-family:inherit;white-space:nowrap;flex:none}.st.undo:active{transform:scale(.96)}
+#undo+#save{margin-left:0}
 </style>
 </head>
 <body>
-<header class="top"><div class="tt"><small id="hsm">Prezență SCV</small><b id="hbg"></b></div><span id="save" class="st"></span></header>
+<header class="top"><div class="tt"><small id="hsm">Prezență SCV</small><b id="hbg"></b></div><button id="undo" class="st undo" data-a="undo" hidden>↶ Anulează</button><span id="save" class="st"></span></header>
 <main id="main"><div class="empty">Se încarcă…</div></main>
 <nav id="nav" class="fnav">
 <button data-t="azi" class="on"><i data-ic="clock" data-s="21"></i><span>Azi</span></button>
@@ -250,6 +252,37 @@ function setDep(emp,date,on,sum,loc){const ym=date.slice(0,7),m=monthDoc(ym),d=+
   let a=(m.dep[emp]||[]).filter(x=>x.d!==d);if(on)a.push({d,sum:r2(num(sum)),loc:loc||""});a.sort((x,y)=>x.d-y.d);m.dep[emp]=a;saveMonth(ym);render()}
 function getDep(emp,date){const m=months[date.slice(0,7)];return m&&m.dep&&(m.dep[emp]||[]).find(x=>x.d===+date.slice(8))}
 
+/* ============ anulare („↶ Anulează”) ============ */
+/* Fiecare atingere care schimbă ceva intră într-o listă. „Anulează” pune înapoi ce era înainte, pas cu pas.
+   Lista ține o oră și se golește când închizi aplicația: după aceea modificările rămân așa cum sunt.
+   Tot ce faci se salvează oricum imediat (în telefon și în bază); anularea e doar o salvare nouă cu starea de dinainte. */
+const UNDO=[],UNDO_MAX=40,UNDO_TTL=36e5;let undoPre=null;
+const stab=v=>JSON.stringify(v,(k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,q)=>(o[q]=x[q],o),{}):x);
+const EMPTYM=stab({marks:{},dep:{},adv:{},paid:{},site:{},sup:{}});
+function undoSnap(){if(!ready)return null;const m={};Object.keys(months).forEach(k=>m[k]=stab(months[k]));return{S:stab(S),L:stab(L),m}}
+function undoAfter(b){if(!b||!ready)return;const ch=[],s2=stab(S),l2=stab(L);
+  if(s2!==b.S)ch.push({k:"S",before:b.S,after:s2});if(l2!==b.L)ch.push({k:"L",before:b.L,after:l2});
+  Object.keys(months).forEach(ym=>{const a=stab(months[ym]),p=b.m[ym];if(p===undefined?a!==EMPTYM&&a!=="{}":a!==p)ch.push({k:"m",ym,before:p===undefined?null:p,after:a})});
+  if(!ch.length)return;UNDO.push({t:Date.now(),ch,label:undoDesc(ch)});if(UNDO.length>UNDO_MAX)UNDO.shift();undoBtn()}
+function undoFresh(){const t=Date.now();while(UNDO.length&&t-UNDO[0].t>UNDO_TTL)UNDO.shift()}
+function undoBtn(){undoFresh();const b=$("#undo");if(!b)return;b.hidden=!UNDO.length;if(UNDO.length)b.setAttribute("aria-label","Anulează: "+UNDO[UNDO.length-1].label)}
+const whoN=id=>{const e=S.emps.find(x=>x.id===id)||(S.subs||[]).find(x=>x.id===id);return e?e.nume:"?"};
+const labM=v=>v?(v==="CFP"?"FS":v):"gol";
+function undoDesc(ch){const out=[];
+  ch.forEach(c=>{if(c.k==="S"){out.push("schimbarea din Setări");return}if(c.k==="L"){out.push("schimbarea la concedii");return}
+    const A=c.before?JSON.parse(c.before):{},B=JSON.parse(c.after),mn=MN[+c.ym.slice(5)-1],n0=out.length;
+    const diff=(f,fmt)=>{const ids=new Set([...Object.keys(A[f]||{}),...Object.keys(B[f]||{})]);ids.forEach(id=>{const a=(A[f]||{})[id]||{},b=(B[f]||{})[id]||{};
+      new Set([...Object.keys(a),...Object.keys(b)]).forEach(d=>{if(a[d]!==b[d])out.push(whoN(id)+", "+d+" "+mn+": "+fmt(a[d])+" → "+fmt(b[d]))})})};
+    diff("marks",labM);if(out.length===n0)diff("site",x=>x?siteName(x):"fără șantier");
+    if(out.length===n0)out.push("schimbarea din "+mn+" (avans, deplasare sau plată)")});
+  return out.length>2?out.length+" schimbări ("+out[0]+"…)":out.join("; ")}
+function undoLast(){undoFresh();const u=UNDO.pop();if(!u){undoBtn();toast("Nu mai e nimic de anulat");return}
+  const cur=c=>c.k==="S"?stab(S):c.k==="L"?stab(L):months[c.ym]?stab(months[c.ym]):null;
+  if(u.ch.some(c=>cur(c)!==c.after)){UNDO.length=0;undoBtn();toast("Nu se mai poate anula: datele s-au schimbat între timp (poate de pe alt aparat).");return}
+  u.ch.forEach(c=>{if(c.k==="S"){S=JSON.parse(c.before);normS();saveSettings()}else if(c.k==="L"){L=JSON.parse(c.before);saveLeaves()}
+    else{months[c.ym]=c.before?JSON.parse(c.before):{};monthDoc(c.ym);saveMonth(c.ym)}});
+  sheetEmp=null;subSheet=null;render(true);undoBtn();toast("Anulat: "+u.label)}
+
 /* ============ alarme pentru prezență ============ */
 /* Baza de date trimite o notificare pe oră cât timp azi mai sunt oameni nemarcați (vezi db/003_push.sql).
    Aici: pornirea pe aparat, orele, proba. S.alarm = {from, to, sat, skip:[zile libere]} se citește și pe server. */
@@ -306,7 +339,16 @@ function render(force){if(!ready)return;
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   const f=document.activeElement;if(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.dataset.keep){if(!(force||inClick))return;f.blur()}
   if(tab!=="azi")sheetEmp=null;if(tab!=="azi"&&tab!=="luna")subSheet=null;hdr();
-  const fn={azi:vAzi,luna:vLuna,sal:vSal,conc:vConc,sit:vSit,set:vSet}[tab];$("#main").innerHTML=fn()}
+  const fn={azi:vAzi,luna:vLuna,sal:vSal,conc:vConc,sit:vSit,set:vSet}[tab],main=$("#main"),key=viewKey(),same=key===lastView,y=window.scrollY;
+  main.querySelectorAll(".tw").forEach((w,i)=>{if(lastView)TWX[lastView+"|"+i]=w.scrollLeft});
+  main.innerHTML=fn();lastView=key;
+  main.querySelectorAll(".tw").forEach((w,i)=>{const k=key+"|"+i;if(k in TWX)w.scrollLeft=TWX[k];else if(tab==="luna")toToday(w)});
+  if(same&&Math.abs(window.scrollY-y)>1)window.scrollTo(0,y)}
+/* Locul din tabelele lunii (cât ai derulat la dreapta) rămâne cum l-ai lăsat când schimbi o zi; la prima deschidere a lunii curente arată ziua de azi. */
+const TWX={};let lastView="";
+const viewKey=()=>tab+"|"+(tab==="luna"?curYM:"");
+function toToday(w){const t=todayStr();if(t.slice(0,7)!==curYM)return;const c=w.querySelector(`button[data-d="${t}"]`);if(!c)return;
+  const td=c.closest("td"),n=w.querySelector("td.n,th.n");w.scrollLeft=Math.max(0,td.offsetLeft-(n?n.offsetWidth:0)-2*td.offsetWidth)}
 
 /* ---------- piese de desen ---------- */
 let sheetEmp=null;   /* omul a cărui fișă de marcare e deschisă (în Azi) */
@@ -621,7 +663,9 @@ function onClick(ev){const b=ev.target.closest("button,input[type=checkbox]");if
    case"al_off":alOff();break;
    case"al_test":alTest();break;
   }}
-document.addEventListener("click",ev=>{inClick=true;try{onClick(ev)}finally{inClick=false;alAfter()}});
+document.addEventListener("click",ev=>{const u=ev.target.closest&&ev.target.closest('[data-a="undo"]');undoPre=u?null:undoSnap();if(u){ev.stopPropagation();undoLast()}},true);
+document.addEventListener("change",()=>{undoPre=undoSnap()},true);
+document.addEventListener("click",ev=>{inClick=true;try{onClick(ev)}finally{inClick=false;alAfter();const p=undoPre;undoPre=null;undoAfter(p)}});
 document.addEventListener("change",ev=>{const t=ev.target,a=t.dataset&&t.dataset.a;
   if(t.id==="dpick"){if(t.value){curDay=t.value;render(true)}return}
   if(t.id==="daysite"){daySite=t.value;S.lastSite=t.value;saveSettings();render();return}
@@ -736,6 +780,8 @@ async function exportSubs(){const p=curYM.split("-").map(Number),N=dim(p[0],p[1]
 async function doBackup(){try{const r=await SCV.saveFile("copie prezenta "+todayStr()+".json",JSON.stringify({exportat:todayStr(),setari:S,concedii:L,luni:months},null,1),"application/json");if(r!=="cancelled")toast("Copie făcută")}catch(e){toast("Nu s-a putut: "+((e&&e.message)||e))}}
 
 /* ============ pornire ============ */
+document.addEventListener("change",()=>{const p=undoPre;undoPre=null;undoAfter(p)});
+setInterval(undoBtn,60000);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.keep&&e.target.tagName==="INPUT")e.target.blur()});
 function applyDoc(path,data){
   const d=data==null?null:JSON.parse(JSON.stringify(data));

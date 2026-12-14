@@ -40,3 +40,7 @@
   Zilele lor în aceleași foi luni/AAAA-LL (marks „P” + site); Azi (secțiune proprie + fișă), Luna (tabel cu începutul șantierului, „Cât au lucrat și unde”, Excel),
   Șantiere (zile subantreprenori, fără cost; raport Excel), Setări (adăugare, oprire, ștergere doar fără zile + STERGE). Salvare cu pullFirst (împacă telefon + laptop).
   Marius: salariu nou 6.500 / 9.994 de la 2026-12-01 (scris direct în bază). Teste /home/claude/work/test_subs.py: 44/44 Chrome + WebKit; calculele angajaților identice cu versiunea veche. sw.js: scv-v28.
+- 14.12 Prezență: tabelele din Luna își păstrează locul la orice redesenare (TWX pe tab+lună; prima deschidere a lunii curente arată ziua de azi);
+  butonul „↶ Anulează” în antet: fiecare clic/schimbare care modifică S, L sau o lună intră în UNDO (max 40, 1 oră, doar în memorie – se golește la închidere);
+  anularea refuză dacă documentul s-a schimbat între timp (comparație JSON cu chei sortate). Salvarea era deja imediată (cache local + trimis în 250 ms + la ascundere/închidere).
+  Teste /home/claude/work/test_undo.py 30/30 + test_subs.py 44/44, Chrome + WebKit. sw.js: scv-v29.
