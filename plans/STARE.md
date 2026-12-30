@@ -50,3 +50,9 @@
 - Implicit 21 zile/an (toate CIM-urile SCV spun 21), nu 20. Câmp nou pe om: coIn = zile CO luate înainte de aplicație.
 - Datele de angajare din Revisal/CIM trecute în app/settings; Crețu rămân pe 19.11 (CIM spune 17.11 – de schimbat doar dacă vrea, schimbă plata pe noiembrie).
 - Test: /home/claude/work/test_co.py (12 verificări, Chrome).
+
+## 30 dec 2026 (seara) – Prezență scv-v41
+- Concediul: se pun doar lunile lucrate ÎNTREGI (angajat de la prima până la ultima zi lucrătoare a lunii) – Valentin: „15 zile e puțin”. Luna angajării/plecării la mijloc nu se pune.
+- „Închide un an” (fila Concedii, ascuns într-un <details>): scrii anul în căsuță + Închide anul → S.coInch[an]=data; toți la 0, din anul următor pornesc de la 0 (ani trecuți și „luate înainte de aplicație” nu se mai socotesc). Redeschide tot cu anul scris. Nu există buton care să închidă fără anul scris.
+- Sărbătorile legale 2027 adăugate în DEF_HOL (17 zile; Paște 2 mai, Rusalii 20 iun). Înainte lipseau – 1, 6, 7 ian 2027 ar fi fost socotite zile lucrătoare.
+- Test: /home/claude/work/test_co2.py (16 verificări, pe copia datelor reale din 30 dec).

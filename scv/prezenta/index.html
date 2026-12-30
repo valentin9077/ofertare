@@ -136,7 +136,8 @@ let toastT;const toast=t=>{const e=$("#toast");e.textContent=t;e.classList.add("
 /* ============ constante ============ */
 const ST={P:{n:"Prezent",s:"Prez.",c:"var(--P)"},A:{n:"Absent",s:"Abs.",c:"var(--A)"},CO:{n:"Concediu de odihnă",s:"C.odih.",c:"var(--CO)"},CM:{n:"Concediu medical",s:"C.med.",c:"var(--CM)"},CFP:{n:"Concediu fără salariu",s:"Fără sal.",c:"var(--CFP)"}};
 const CODES=["P","A","CO","CM","CFP"];
-const DEF_HOL={2026:[["2026-01-01","Anul Nou"],["2026-01-02","Anul Nou (a doua zi)"],["2026-01-06","Boboteaza"],["2026-01-07","Sf. Ioan Botezătorul"],["2026-01-24","Ziua Unirii"],["2026-04-10","Vinerea Mare"],["2026-04-12","Paștele"],["2026-04-13","Paștele (a doua zi)"],["2026-05-01","Ziua Muncii"],["2026-05-31","Rusaliile"],["2026-06-01","Rusalii / Ziua Copilului"],["2026-08-15","Adormirea Maicii Domnului"],["2026-11-30","Sf. Andrei"],["2026-12-01","Ziua Națională"],["2026-12-25","Crăciunul"],["2026-12-26","Crăciunul (a doua zi)"]].map(x=>({d:x[0],n:x[1]}))};
+const DEF_HOL={2026:[["2026-01-01","Anul Nou"],["2026-01-02","Anul Nou (a doua zi)"],["2026-01-06","Boboteaza"],["2026-01-07","Sf. Ioan Botezătorul"],["2026-01-24","Ziua Unirii"],["2026-04-10","Vinerea Mare"],["2026-04-12","Paștele"],["2026-04-13","Paștele (a doua zi)"],["2026-05-01","Ziua Muncii"],["2026-05-31","Rusaliile"],["2026-06-01","Rusalii / Ziua Copilului"],["2026-08-15","Adormirea Maicii Domnului"],["2026-11-30","Sf. Andrei"],["2026-12-01","Ziua Națională"],["2026-12-25","Crăciunul"],["2026-12-26","Crăciunul (a doua zi)"]].map(x=>({d:x[0],n:x[1]})),
+  2027:[["2027-01-01","Anul Nou"],["2027-01-02","Anul Nou (a doua zi)"],["2027-01-06","Boboteaza"],["2027-01-07","Sf. Ioan Botezătorul"],["2027-01-24","Ziua Unirii"],["2027-04-30","Vinerea Mare"],["2027-05-01","Ziua Muncii"],["2027-05-02","Paștele"],["2027-05-03","Paștele (a doua zi)"],["2027-06-01","Ziua Copilului"],["2027-06-20","Rusaliile"],["2027-06-21","Rusaliile (a doua zi)"],["2027-08-15","Adormirea Maicii Domnului"],["2027-11-30","Sf. Andrei"],["2027-12-01","Ziua Națională"],["2027-12-25","Crăciunul"],["2027-12-26","Crăciunul (a doua zi)"]].map(x=>({d:x[0],n:x[1]}))};
 
 /* ============ stare ============ */
 let store=null, ME=null, S={emps:[],holidays:{},mult:0,diurna:0,sites:[],lastSite:""}, L=[], months={};
@@ -153,7 +154,7 @@ function monthDoc(ym){const m=months[ym]||(months[ym]={});m.marks=m.marks||{};m.
 const saveMonth=ym=>persist("luni/"+ym,()=>months[ym]);
 
 const fn=e=>(e&&(e.full||e.nume))||"?";
-function normS(){S.subs=Array.isArray(S.subs)?S.subs:[];S.subs.forEach(b=>{if(b.det==null)b.det=""});if(S.zl==null)S.zl=21;S.sites=S.sites||[];S.holidays=S.holidays||{};S.sites.forEach(s=>{});S.emps.forEach(e=>{if(e.activ===false&&!e.end){e.end=addDays(todayStr(),-1)}delete e.activ;if(e.full==null)e.full="";if(!e.rates||!e.rates.length)e.rates=[{from:"2000-01-01",sal:num(e.sal),cost:num(e.cost)}];
+function normS(){if(!S.coInch||typeof S.coInch!=="object"||Array.isArray(S.coInch))S.coInch={};S.subs=Array.isArray(S.subs)?S.subs:[];S.subs.forEach(b=>{if(b.det==null)b.det=""});if(S.zl==null)S.zl=21;S.sites=S.sites||[];S.holidays=S.holidays||{};S.sites.forEach(s=>{});S.emps.forEach(e=>{if(e.activ===false&&!e.end){e.end=addDays(todayStr(),-1)}delete e.activ;if(e.full==null)e.full="";if(!e.rates||!e.rates.length)e.rates=[{from:"2000-01-01",sal:num(e.sal),cost:num(e.cost)}];
   e.rates.forEach(x=>{if(x.from.length===7)x.from+="-01"});e.rates.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);e.rates[0].from="2000-01-01"})}
 function rate(e,date){const rs=e.rates||[];if(!rs.length)return{sal:num(e.sal),cost:0};let r=rs[0];rs.forEach(x=>{if(x.from<=date)r=x});return{sal:num(r.sal),cost:num(r.cost)}}
 const activeSites=()=>(S.sites||[]).filter(x=>x.st!=="fin"&&!x.arh);
@@ -493,9 +494,14 @@ function vConc(){
   <div><label class="f">De la</label><input type="date" id="lc_a" value="${todayStr()}" data-keep="1" style="width:100%"></div><div><label class="f">Până la (inclusiv)</label><input type="date" id="lc_b" value="${todayStr()}" data-keep="1" style="width:100%"></div></div>
   <div class="grid2" style="margin-top:8px"><div><label class="f">Nr. certificat (doar medical)</label><input type="text" id="lc_n" data-keep="1" style="width:100%"></div><div><label class="f">Cod indemnizație (medical)</label><input type="text" id="lc_c" placeholder="ex. 01" data-keep="1" style="width:100%"></div></div>
   <label class="f">Observații</label><input type="text" id="lc_o" data-keep="1" style="width:100%"><div class="row" style="margin-top:10px"><button class="btn" data-a="addl">Adaugă concediul</button><span class="mut">Zilele lucrătoare din interval se marchează singure în pontaj.</span></div></div>`;
-  h+=`<div class="card"><h3>Zile de concediu de odihnă ${y}</h3><div class="tw"><table><thead><tr><th class="n">Angajat</th><th>Rămase</th><th>Drept ${y}</th><th>Ani trecuți</th><th>Folosite</th><th>Angajat la</th></tr></thead><tbody>`;
-  S.emps.filter(e=>!isFormer(e)).forEach(e=>{const c=coCalc(e,y);h+=`<tr><td class="n">${esc(e.nume)}</td><td class="${c.rest<0?"neg":""}"><b>${fZ(c.rest)}</b></td><td>${fZ(c.drept)}</td><td>${e.start?fZ(c.past):"–"}</td><td>${fZ(c.used)}</td><td>${e.start?roDate(e.start):'<span class="warn">lipsă</span>'}</td></tr>`});
-  h+=`</tbody></table></div><div class="mut" style="margin-top:6px">Se socotește de la data angajării, în raport cu perioada lucrată, cum scrie în contract: zilele pe an (la voi 21) ÷ 12 = 1,75 zile pentru fiecare lună lucrată. Luna angajării (sau a plecării) se pune doar dacă omul a fost angajat cel puțin 15 zile din ea. <b>Ani trecuți</b> = dreptul pe anii dinainte de ${y}, de la angajare. <b>Folosite</b> = zilele de concediu de odihnă din aplicație, de la angajare, plus cele luate înainte de aplicație (le treci în Setări, la fiecare om). Zilele rămase dintr-un an trebuie date în cel mult 18 luni de la sfârșitul acelui an.</div></div>`;
+  const yClosed=!!(S.coInch&&S.coInch[y]);
+  h+=`<div class="card"><h3>Zile de concediu de odihnă ${y}${yClosed?" – an închis":""}</h3>${yClosed?`<div class="banner ok">Anul ${y} e închis din ${roDate(S.coInch[y])}: zilele rămase au fost date sau plătite, toți sunt la 0. Din ${y+1} fiecare pornește de la 0.</div>`:""}<div class="tw"><table><thead><tr><th class="n">Angajat</th><th>Rămase</th><th>Drept ${y}</th><th>Ani trecuți</th><th>Folosite</th><th>Angajat la</th></tr></thead><tbody>`;
+  S.emps.filter(e=>!isFormer(e)).forEach(e=>{const c=coCalc(e,y);h+=`<tr><td class="n">${esc(e.nume)}</td><td class="${!c.closed&&c.rest<0?"neg":""}"><b>${c.closed?"0":fZ(c.rest)}</b>${c.closed&&c.rest!==0?`<div class="mut" style="font-size:11px">era ${fZ(c.rest)}</div>`:""}</td><td>${fZ(c.drept)}</td><td>${e.start?fZ(c.past):"–"}</td><td>${fZ(c.used)}</td><td>${e.start?roDate(e.start):'<span class="warn">lipsă</span>'}</td></tr>`});
+  h+=`</tbody></table></div><div class="mut" style="margin-top:6px">Se socotește de la data angajării, în raport cu perioada lucrată, cum scrie în contract: zilele pe an (la voi 21) ÷ 12 = 1,75 zile pentru fiecare lună lucrată <b>întreagă</b>. Luna în care omul s-a angajat sau a plecat la mijlocul ei nu se pune. <b>Ani trecuți</b> = dreptul pe anii dinainte de ${y}, de la angajare (sau de la ultimul an închis). <b>Folosite</b> = zilele de concediu de odihnă din aplicație, plus cele luate înainte de aplicație (le treci în Setări, la fiecare om). Zilele rămase dintr-un an trebuie date în cel mult 18 luni de la sfârșitul acelui an.</div></div>`;
+  const closedYs=coInch();
+  h+=`<div class="card"><details ${coDet?"open":""} ontoggle="coDet=this.open"><summary><b>Închide un an (aduce pe toți la 0)</b></summary><p class="mut" style="margin:8px 0">Folosește doar după ce ai dat sau ai plătit toate zilele rămase. Din anul următor fiecare pornește de la 0. Ca să nu se întâmple din greșeală, scrie anul în căsuță și apasă <b>Închide anul</b>.</p>
+  <div class="row"><input type="number" id="coy" inputmode="numeric" placeholder="ex. ${y}" data-keep="1" style="width:110px"><button class="btn s" data-a="coclose">Închide anul</button></div>
+  ${closedYs.length?`<div class="list" style="margin-top:10px">${closedYs.map(k=>`<div class="it"><span>Anul <b>${k}</b> închis pe ${roDate(S.coInch[k])}</span><span class="sp"></span><button class="btn g s" data-a="coopen" data-y="${k}">Redeschide</button></div>`).join("")}</div><p class="mut" style="margin:6px 0 0">Ca să redeschizi un an, scrie același an în căsuță și apasă Redeschide.</p>`:""}</details></div>`;
   const sorted=L.slice().sort((a,b)=>a.from<b.from?1:-1);
   h+=`<div class="card"><h3>Concedii introduse</h3><div class="list">`+(sorted.map(l=>{const e=S.emps.find(x=>x.id===l.emp);return `<div class="it"><span class="pill c-${l.tip}">${l.tip==="CO"?"Odihnă":l.tip==="CM"?"Medical":"Fără sal."}</span><b>${esc(e?e.nume:"?")}</b><span>${roDate(l.from)} – ${roDate(l.to)}</span><span class="mut">${workdaysBetween(l.from,l.to)} zile lucr.${l.nr?" • cert. "+esc(l.nr):""}${l.cod?" • cod "+esc(l.cod):""}${l.note?" • "+esc(l.note):""}</span><span class="sp"></span>${confirmDel===l.id?`<button class="btn r s" data-a="dell" data-id="${l.id}">Sigur? Șterge</button>`:`<button class="btn g s" data-a="askdel" data-id="${l.id}">Șterge</button>`}</div>`}).join("")||'<div class="mut">Niciun concediu introdus.</div>')+`</div></div>`;
   return h}
@@ -532,12 +538,19 @@ function vSit(){
     ${R.days||R.sdays?"":(confirmDel==="dels:"+s.id?`<input id="delsw" placeholder="scrie STERGE" data-keep="1" style="width:140px"><button class="btn r s" data-a="delsite" data-id="${s.id}">Șterge definitiv</button>`:`<button class="btn r s" data-a="ask" data-k="dels:${s.id}">Șterge definitiv</button>`)}</div>`}).join("")+`</div></div>`}
   return h}
 /* Concediul de odihnă se socotește de la data angajării, în raport cu perioada lucrată (cum scrie în contract):
-   zilele pe an ÷ 12 × lunile lucrate în an. O lună se pune dacă omul a fost angajat cel puțin 15 zile calendaristice din ea. */
+   zilele pe an ÷ 12 × lunile lucrate ÎNTREGI în an. O lună se pune doar dacă omul a fost angajat de la prima până la ultima zi lucrătoare a ei
+   (luna în care s-a angajat sau a plecat la mijloc nu se pune).
+   Un an „închis” (zilele rămase au fost date / plătite) aduce pe toți la 0: din anul următor fiecare pornește de la 0. */
+let coDet=false;
 const coAn=e=>e.co==null||e.co===""?21:num(e.co);
-function coLuni(e,y){let n=0;for(let m=1;m<=12;m++){const a=DS(y,m,1),b=DS(y,m,dim(y,m)),s=e.start&&e.start>a?e.start:a,t=e.end&&e.end<b?e.end:b;if(s>t)continue;if(+t.slice(8)-(+s.slice(8))+1>=15)n++}return n}
+function wdEdge(y,m,last){const n=dim(y,m);if(last){for(let d=n;d>=1;d--)if(dayType(DS(y,m,d)).work)return DS(y,m,d)}else{for(let d=1;d<=n;d++)if(dayType(DS(y,m,d)).work)return DS(y,m,d)}return DS(y,m,last?n:1)}
+function coLuni(e,y){let n=0;for(let m=1;m<=12;m++){if(e.start&&e.start>wdEdge(y,m,false))continue;if(e.end&&e.end<wdEdge(y,m,true))continue;n++}return n}
 const coDrept=(e,y)=>r2(coAn(e)*coLuni(e,y)/12);
-function coCalc(e,y){const y0=e.start?+e.start.slice(0,4):y;let past=0,used=countYear(e.id,y,"CO");for(let k=y0;k<y;k++){past+=coDrept(e,k);used+=countYear(e.id,k,"CO")}
-  used+=num(e.coIn);const drept=coDrept(e,y);return{drept,past:r2(past),used:r2(used),rest:r2(drept+past-used)}}
+const coInch=()=>Object.keys(S.coInch||{}).map(Number).sort((a,b)=>a-b);
+const coLastClosed=y=>{let r=null;coInch().forEach(k=>{if(k<=y)r=k});return r};
+function coCalc(e,y){const closed=!!(S.coInch&&S.coInch[y]),prev=coLastClosed(y-1),ys=e.start?+e.start.slice(0,4):y,y0=Math.max(ys,prev==null?ys:prev+1);
+  let past=0,used=countYear(e.id,y,"CO");for(let k=y0;k<y;k++){past+=coDrept(e,k);used+=countYear(e.id,k,"CO")}
+  if(!coInch().length)used+=num(e.coIn);const drept=coDrept(e,y),rest=r2(drept+past-used);return{drept,past:r2(past),used:r2(used),rest,closed}}
 const fZ=v=>String(r2(v)).replace(".",",");
 function countYear(emp,y,code){let c=0;for(let m=1;m<=12;m++)for(let d=1;d<=dim(y,m);d++){const s=DS(y,m,d);if(dayType(s).work&&eff(emp,s).s===code)c++}return c}
 
@@ -637,6 +650,8 @@ function onClick(ev){const b=ev.target.closest("button,input[type=checkbox]");if
       const m=monthDoc(curYM),dd=+d.slice(8);m.dep[e]=(m.dep[e]||[]).filter(x=>x.d!==dd).concat([{d:dd,sum:r2(s),loc:$("#depl").value.trim()}]).sort((x,y)=>x.d-y.d);saveMonth(curYM);render();break}
    case"deldep":{const m=monthDoc(curYM);m.dep[e].splice(+b.dataset.i,1);confirmDel=null;saveMonth(curYM);render();break}
    case"addl":addLeave();break;
+   case"coclose":{const v=+($("#coy")||{}).value,cy=+todayStr().slice(0,4);if(!v){toast("Scrie anul în căsuță ca să confirmi");break}if(v>cy||v<2020){toast("An greșit");break}if(S.coInch&&S.coInch[v]){toast("Anul "+v+" e deja închis");break}S.coInch=Object.assign({},S.coInch||{},{[v]:todayStr()});saveSettings();render();toast("Anul "+v+" e închis. Toți sunt la 0.");break}
+   case"coopen":{const k=b.dataset.y,v=($("#coy")||{}).value;if(String(v).trim()!==String(k)){toast("Scrie "+k+" în căsuță ca să confirmi");break}const o=Object.assign({},S.coInch||{});delete o[k];S.coInch=o;saveSettings();render();toast("Anul "+k+" e redeschis");break}
    case"addrate":{const emp=S.emps.find(x=>x.id===e),td=todayStr();if(emp.rates.some(x=>x.from===td)){toast("Ai deja o schimbare azi. Modific-o pe aceea.");break}const c=rate(emp,td);emp.rates.push({from:td,sal:c.sal,cost:c.cost});emp.rates.sort((a,b)=>a.from<b.from?-1:1);saveSettings();render();break}
    case"delrate":{const emp=S.emps.find(x=>x.id===e);if(+b.dataset.i>0){emp.rates.splice(+b.dataset.i,1);confirmDel=null;saveSettings();render()}break}
    case"addsite":{const n=$("#newsite").value.trim();if(!n){toast("Scrie numele șantierului");return}if((S.sites||[]).some(x=>x.nume.toLowerCase()===n.toLowerCase())){toast("Există deja un șantier cu acest nume");return}
