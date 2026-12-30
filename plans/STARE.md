@@ -56,3 +56,10 @@
 - „Închide un an” (fila Concedii, ascuns într-un <details>): scrii anul în căsuță + Închide anul → S.coInch[an]=data; toți la 0, din anul următor pornesc de la 0 (ani trecuți și „luate înainte de aplicație” nu se mai socotesc). Redeschide tot cu anul scris. Nu există buton care să închidă fără anul scris.
 - Sărbătorile legale 2027 adăugate în DEF_HOL (17 zile; Paște 2 mai, Rusalii 20 iun). Înainte lipseau – 1, 6, 7 ian 2027 ar fi fost socotite zile lucrătoare.
 - Test: /home/claude/work/test_co2.py (16 verificări, pe copia datelor reale din 30 dec).
+
+## 30 dec 2026 (seara târziu) – Prezență scv-v42
+- Registru de concediu pe om (coLedger): an cu an de la angajare; sold = rămas din anul trecut (0 dacă anul trecut e închis) + drept; fiecare zi CO consumă soldul; partea de zi fără sold = „concediu neacoperit”: NU se plătește (se scade din salariu ca o absență) și nu mai micșorează soldul. Închiderea unui an nu schimbă plata zilelor din acel an.
+- Salarii: „Zile scăzute” include concediul neacoperit; și în Excelul de plăți.
+- Setări → om angajat înainte de 2026: bifa „Concediul din anii dinainte de 2026 e la 0” (e.coZero=2025). Bifată la Cristi (cerut de Valentin: pe 2025 are 0).
+- Tabel Concedii: Ani trecuți = sold net rămas; Folosite = zile plătite (+ „x neplătite” sub ele).
+- Teste: /home/claude/work/test_co3.py (15) + test_co2.py (16), pe copia datelor reale.
