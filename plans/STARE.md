@@ -44,3 +44,9 @@
   butonul „↶ Anulează” în antet: fiecare clic/schimbare care modifică S, L sau o lună intră în UNDO (max 40, 1 oră, doar în memorie – se golește la închidere);
   anularea refuză dacă documentul s-a schimbat între timp (comparație JSON cu chei sortate). Salvarea era deja imediată (cache local + trimis în 250 ms + la ascundere/închidere).
   Teste /home/claude/work/test_undo.py 30/30 + test_subs.py 44/44, Chrome + WebKit. sw.js: scv-v39.
+
+## 30 dec 2026 – Prezență: concediul de odihnă de la data angajării (scv-v40)
+- Fila Concedii: tabelul socotește dreptul de la data angajării, în raport cu perioada lucrată (cum scrie în CIM): zile/an ÷ 12 × luni lucrate; luna angajării/plecării se pune dacă omul a fost angajat ≥ 15 zile din ea. Coloane: Rămase, Drept <an>, Ani trecuți (dreptul anilor dinainte, de la angajare), Folosite (CO din aplicație de la angajare + „Zile CO luate înainte de aplicație”), Angajat la.
+- Implicit 21 zile/an (toate CIM-urile SCV spun 21), nu 20. Câmp nou pe om: coIn = zile CO luate înainte de aplicație.
+- Datele de angajare din Revisal/CIM trecute în app/settings; Crețu rămân pe 19.11 (CIM spune 17.11 – de schimbat doar dacă vrea, schimbă plata pe noiembrie).
+- Test: /home/claude/work/test_co.py (12 verificări, Chrome).

@@ -493,9 +493,9 @@ function vConc(){
   <div><label class="f">De la</label><input type="date" id="lc_a" value="${todayStr()}" data-keep="1" style="width:100%"></div><div><label class="f">Până la (inclusiv)</label><input type="date" id="lc_b" value="${todayStr()}" data-keep="1" style="width:100%"></div></div>
   <div class="grid2" style="margin-top:8px"><div><label class="f">Nr. certificat (doar medical)</label><input type="text" id="lc_n" data-keep="1" style="width:100%"></div><div><label class="f">Cod indemnizație (medical)</label><input type="text" id="lc_c" placeholder="ex. 01" data-keep="1" style="width:100%"></div></div>
   <label class="f">Observații</label><input type="text" id="lc_o" data-keep="1" style="width:100%"><div class="row" style="margin-top:10px"><button class="btn" data-a="addl">Adaugă concediul</button><span class="mut">Zilele lucrătoare din interval se marchează singure în pontaj.</span></div></div>`;
-  h+=`<div class="card"><h3>Zile de concediu de odihnă ${y}</h3><div class="tw"><table><thead><tr><th class="n">Angajat</th><th>Drept pe an</th><th>Folosite</th><th>Rămase</th></tr></thead><tbody>`;
-  S.emps.filter(e=>!isFormer(e)).forEach(e=>{const used=countYear(e.id,y,"CO"),dr=e.co==null||e.co===""?20:num(e.co);h+=`<tr><td class="n">${esc(e.nume)}</td><td>${dr}</td><td>${used}</td><td class="${dr-used<0?"neg":""}"><b>${dr-used}</b></td></tr>`});
-  h+=`</tbody></table></div><div class="mut" style="margin-top:6px">Dreptul minim legal e de 20 de zile lucrătoare pe an; îl poți schimba în Setări, pe fiecare om.</div></div>`;
+  h+=`<div class="card"><h3>Zile de concediu de odihnă ${y}</h3><div class="tw"><table><thead><tr><th class="n">Angajat</th><th>Rămase</th><th>Drept ${y}</th><th>Ani trecuți</th><th>Folosite</th><th>Angajat la</th></tr></thead><tbody>`;
+  S.emps.filter(e=>!isFormer(e)).forEach(e=>{const c=coCalc(e,y);h+=`<tr><td class="n">${esc(e.nume)}</td><td class="${c.rest<0?"neg":""}"><b>${fZ(c.rest)}</b></td><td>${fZ(c.drept)}</td><td>${e.start?fZ(c.past):"–"}</td><td>${fZ(c.used)}</td><td>${e.start?roDate(e.start):'<span class="warn">lipsă</span>'}</td></tr>`});
+  h+=`</tbody></table></div><div class="mut" style="margin-top:6px">Se socotește de la data angajării, în raport cu perioada lucrată, cum scrie în contract: zilele pe an (la voi 21) ÷ 12 = 1,75 zile pentru fiecare lună lucrată. Luna angajării (sau a plecării) se pune doar dacă omul a fost angajat cel puțin 15 zile din ea. <b>Ani trecuți</b> = dreptul pe anii dinainte de ${y}, de la angajare. <b>Folosite</b> = zilele de concediu de odihnă din aplicație, de la angajare, plus cele luate înainte de aplicație (le treci în Setări, la fiecare om). Zilele rămase dintr-un an trebuie date în cel mult 18 luni de la sfârșitul acelui an.</div></div>`;
   const sorted=L.slice().sort((a,b)=>a.from<b.from?1:-1);
   h+=`<div class="card"><h3>Concedii introduse</h3><div class="list">`+(sorted.map(l=>{const e=S.emps.find(x=>x.id===l.emp);return `<div class="it"><span class="pill c-${l.tip}">${l.tip==="CO"?"Odihnă":l.tip==="CM"?"Medical":"Fără sal."}</span><b>${esc(e?e.nume:"?")}</b><span>${roDate(l.from)} – ${roDate(l.to)}</span><span class="mut">${workdaysBetween(l.from,l.to)} zile lucr.${l.nr?" • cert. "+esc(l.nr):""}${l.cod?" • cod "+esc(l.cod):""}${l.note?" • "+esc(l.note):""}</span><span class="sp"></span>${confirmDel===l.id?`<button class="btn r s" data-a="dell" data-id="${l.id}">Sigur? Șterge</button>`:`<button class="btn g s" data-a="askdel" data-id="${l.id}">Șterge</button>`}</div>`}).join("")||'<div class="mut">Niciun concediu introdus.</div>')+`</div></div>`;
   return h}
@@ -531,6 +531,14 @@ function vSit(){
     return `<div class="it"><b>${esc(s.nume)}</b><span class="mut">${R.days?R.days+" zile-om • "+money(R.c1)+" lei • cu taxe "+money(R.c2)+" lei":R.sdays?"":"fără zile înregistrate"}${R.sdays?(R.days?" • ":"")+"subantreprenori "+zile(R.sdays):""}</span><span class="sp"></span><button class="btn g s" data-a="unarh" data-id="${s.id}">Pune înapoi</button>
     ${R.days||R.sdays?"":(confirmDel==="dels:"+s.id?`<input id="delsw" placeholder="scrie STERGE" data-keep="1" style="width:140px"><button class="btn r s" data-a="delsite" data-id="${s.id}">Șterge definitiv</button>`:`<button class="btn r s" data-a="ask" data-k="dels:${s.id}">Șterge definitiv</button>`)}</div>`}).join("")+`</div></div>`}
   return h}
+/* Concediul de odihnă se socotește de la data angajării, în raport cu perioada lucrată (cum scrie în contract):
+   zilele pe an ÷ 12 × lunile lucrate în an. O lună se pune dacă omul a fost angajat cel puțin 15 zile calendaristice din ea. */
+const coAn=e=>e.co==null||e.co===""?21:num(e.co);
+function coLuni(e,y){let n=0;for(let m=1;m<=12;m++){const a=DS(y,m,1),b=DS(y,m,dim(y,m)),s=e.start&&e.start>a?e.start:a,t=e.end&&e.end<b?e.end:b;if(s>t)continue;if(+t.slice(8)-(+s.slice(8))+1>=15)n++}return n}
+const coDrept=(e,y)=>r2(coAn(e)*coLuni(e,y)/12);
+function coCalc(e,y){const y0=e.start?+e.start.slice(0,4):y;let past=0,used=countYear(e.id,y,"CO");for(let k=y0;k<y;k++){past+=coDrept(e,k);used+=countYear(e.id,k,"CO")}
+  used+=num(e.coIn);const drept=coDrept(e,y);return{drept,past:r2(past),used:r2(used),rest:r2(drept+past-used)}}
+const fZ=v=>String(r2(v)).replace(".",",");
 function countYear(emp,y,code){let c=0;for(let m=1;m<=12;m++)for(let d=1;d<=dim(y,m);d++){const s=DS(y,m,d);if(dayType(s).work&&eff(emp,s).s===code)c++}return c}
 
 /* rezumatul unui angajat (salariul de azi) – apare în capul fișei lui din Setări */
@@ -545,7 +553,7 @@ function vSet(){
   return `<div class="emp${op?" open":""}"><button class="emph" data-a="tgle" data-e="${e.id}" aria-expanded="${op}"><b>${esc(e.nume)}</b><span class="mut">${empSum(e)}</span><span class="sp"></span>${isFormer(e)?`<span class="pill">Plecat ${roDate(e.end)}</span>`:e.end?`<span class="pill">Pleacă ${roDate(e.end)}</span>`:""}<span class="chev" aria-hidden="true">${op?"▴":"▾"}</span></button>${op?`
   <div class="grid2" style="margin-top:10px"><div style="grid-column:1/-1"><label class="f">Nume complet (apare în fișierele pentru contabil)</label><input data-a="e_full" data-e="${e.id}" data-keep="1" value="${esc(e.full||"")}" style="width:100%"></div><div><label class="f">Nume scurt</label><input data-a="e_nume" data-e="${e.id}" data-keep="1" value="${esc(e.nume)}" style="width:100%"></div>
   <div><label class="f">Data angajării</label><input type="date" data-a="e_start" data-e="${e.id}" data-keep="1" value="${e.start||""}" style="width:100%"></div>
-  <div><label class="f">Zile CO / an</label><input type="number" data-a="e_co" data-e="${e.id}" data-keep="1" value="${e.co==null?20:e.co}" style="width:100%"></div><div><label class="f">Diurnă implicită / zi (lei)</label><input type="number" step="0.01" inputmode="decimal" data-a="e_diu" data-e="${e.id}" data-keep="1" value="${e.diurna||""}" style="width:100%"></div></div>
+  <div><label class="f">Zile CO / an (din contract)</label><input type="number" data-a="e_co" data-e="${e.id}" data-keep="1" value="${e.co==null?21:e.co}" style="width:100%"></div><div><label class="f">Zile CO luate înainte de aplicație</label><input type="number" step="0.5" inputmode="decimal" data-a="e_coin" data-e="${e.id}" data-keep="1" value="${e.coIn||""}" placeholder="0" style="width:100%"></div><div><label class="f">Diurnă implicită / zi (lei)</label><input type="number" step="0.01" inputmode="decimal" data-a="e_diu" data-e="${e.id}" data-keep="1" value="${e.diurna||""}" style="width:100%"></div></div>
   <div style="margin-top:10px"><b>Istoric salariu</b>${e.rates.map((r,i)=>`<div class="it" style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)">
     <div style="width:130px"><label class="f" style="margin:0 0 2px">${i?"De la data":"Salariu inițial"}</label>${i?`<input type="date" data-a="r_date" data-e="${e.id}" data-i="${i}" data-keep="1" value="${r.from}" style="width:100%">`:`<div class="mut" style="padding:9px 0">de la început</div>`}</div>
     <div style="width:100px"><label class="f" style="margin:0 0 2px">Salariu om</label><input type="number" step="0.01" inputmode="decimal" data-a="r_sal" data-e="${e.id}" data-i="${i}" data-keep="1" value="${r.sal||""}" style="width:100%"></div>
@@ -643,7 +651,7 @@ function onClick(ev){const b=ev.target.closest("button,input[type=checkbox]");if
    case"askdel":confirmDel=b.dataset.id;render();break;
    case"dell":L=L.filter(x=>x.id!==b.dataset.id);confirmDel=null;saveLeaves();render();break;
    case"adde":{const n=$("#newemp").value.trim();if(!n){toast("Scrie numele angajatului");return}if(S.emps.some(x=>x.nume.toLowerCase()===n.toLowerCase())){toast("Există deja un angajat cu acest nume scurt");return}
-      {const nid="e"+Date.now().toString(36);S.emps.push({id:nid,nume:n,full:$("#newfull").value.trim(),start:$("#newstart").value||"",co:20,diurna:0,rates:[{from:"2000-01-01",sal:num($("#newsal").value),cost:num($("#newcost").value)}]});openSet.add(nid)}saveSettings();render();toast("Angajat adăugat");break}
+      {const nid="e"+Date.now().toString(36);S.emps.push({id:nid,nume:n,full:$("#newfull").value.trim(),start:$("#newstart").value||"",co:21,diurna:0,rates:[{from:"2000-01-01",sal:num($("#newsal").value),cost:num($("#newcost").value)}]});openSet.add(nid)}saveSettings();render();toast("Angajat adăugat");break}
    case"ask":confirmDel=b.dataset.k||null;render();break;
    case"leave":{const d=$("#leaved").value;if(!d){toast("Alege ultima zi de lucru");break}const x=S.emps.find(z=>z.id===e);if(x.start&&d<x.start){toast("Data plecării e înaintea angajării");break}x.end=d;confirmDel=null;saveSettings();render();toast("Salvat. Rămâne în istoric.");break}
    case"rehire":{const x=S.emps.find(z=>z.id===e);delete x.end;saveSettings();render();break}
@@ -687,6 +695,7 @@ document.addEventListener("change",ev=>{const t=ev.target,a=t.dataset&&t.dataset
    case"r_date":{const i=+t.dataset.i;if(!t.value||i===0)break;if(emp.rates.some((x,j)=>j!==i&&x.from===t.value)){toast("Există deja o schimbare la această dată");break}emp.rates[i].from=t.value;emp.rates.sort((a,b)=>a.from<b.from?-1:1);saveSettings();render(true);break}
    case"esite":setSite(e,curDay,t.value);S.lastSite=t.value||S.lastSite;saveSettings();break;
    case"e_co":emp.co=num(t.value);saveSettings();break;
+   case"e_coin":emp.coIn=num(t.value);saveSettings();break;
    case"e_diu":emp.diurna=num(t.value);saveSettings();break;
    case"bsite":setSite(e,subSheet?subSheet.d:curDay,t.value);break;
    case"b_nume":{const x=S.subs.find(z=>z.id===e);if(x&&t.value.trim()){x.nume=t.value.trim();saveSettings();render()}break}
