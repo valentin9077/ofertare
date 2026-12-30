@@ -63,3 +63,9 @@
 - Setări → om angajat înainte de 2026: bifa „Concediul din anii dinainte de 2026 e la 0” (e.coZero=2025). Bifată la Cristi (cerut de Valentin: pe 2025 are 0).
 - Tabel Concedii: Ani trecuți = sold net rămas; Folosite = zile plătite (+ „x neplătite” sub ele).
 - Teste: /home/claude/work/test_co3.py (15) + test_co2.py (16), pe copia datelor reale.
+
+## 30 dec 2026 (noaptea) – Prezență scv-v43
+- Concediul se strânge LUNAR: la începutul fiecărei luni lucrate întregi +21/12 = 1,75; ce nu folosește trece mai departe. Zilele CO peste soldul strâns se scad din salariu.
+- Excepție: la Salarii, pe om și pe lună, bifa „Îi dau concediul în avans pe <luna>” (months[ym].coOk[emp]=true): zilele se plătesc, soldul scade sub 0 și se recuperează din lunile următoare (închiderea anului îl aduce la 0).
+- Tabel Concedii: „Are acum” = sold la sfârșitul lunii curente; „Drept <an>” = cât strânge pe tot anul; sub Folosite: „x neplătite”, „din care x în avans”.
+- Teste: /home/claude/work/test_co4.py (13) + test_co3.py (15) + test_co2.py (16).
