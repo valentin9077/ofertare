@@ -1,0 +1,33 @@
+# JURNAL — Echipa „Ofertare SCV 3”
+
+Se scrie la fiecare pas. Cine reia lucrul (după o întrerupere) citește întâi acest fișier, apoi `SUPER_PROMPT.md` și `ARBITRAJ.md`.
+Datele private (norme Deviz, listele lui) NU sunt aici; stau în contul lui și în spațiul de lucru `/home/claude/banc` (se reface din cont, vezi mai jos).
+
+## 1 ianuarie 2027 — pornirea
+
+**Ce a cerut Valentin:** aplicația de ofertare nu e ce se aștepta: prea puține prețuri, nu are încredere în prețuri, greu de folosit.
+O vrea refăcută de la zero, cu prețuri **doar din Deviz**. Echipă de agenți, super-prompt, cercetare pe GitHub, Codex și OpenClaw
+de pe laptop, arbitraj cu prag 9,9 și reluare până la notă.
+
+**Starea de la care plecăm (aplicația veche, neschimbată din 4 dec. 2026):** `scv/ofertare/` (core v22, app v26).
+În cont: 22.376 de norme în aplicație, 6.266 de potriviri verificate de mână; arhiva privată are 74.809 norme Deviz cu rețeta citită
+(72.777 cu ore). Pe listele de instalații: cam 82% din poziții cu preț.
+
+**Făcut azi:**
+- `SUPER_PROMPT.md` (misiune, cerințe, reguli, echipă, buclă) și `ARBITRAJ.md` (8 criterii măsurabile, prag 9,9, poartă de precizie).
+- Bancul de probă refăcut în `/home/claude/banc` (privat): `norme_app.json`, `arhiva.json`, `oferta.json` — trase din cont prin
+  interogări al căror rezultat se salvează direct pe disc (nu trec prin tabelul de tranzit). Script: `/home/claude/banc/extrage.py`.
+- Echipa pornită (runda R0): 2 cercetători (GitHub), omul cu datele (listele de pe laptop), arbitru de pornire pe aplicația veche,
+  constructorul motorului nou (`scv/oferta3/motor.js`), arhitectul (`PROIECT.md`).
+- Consultant independent, alt model (Codex, de pe laptopul lui): răspunsul în `cercetare/codex.md`. Am luat din el:
+  evaluarea motorului cu etichetele ascunse, acoperirea „sigur” raportată separat, poarta de precizie în regulament.
+- OpenClaw de pe laptop: rulează tot modele Claude; folosit ca al doilea cititor independent al planului.
+
+**Cum se reface bancul după o întrerupere:** se trag din cont (Supabase, proiectul aplicației) documentul `norme` al aplicației,
+normele din `bak.deviz_norme` cu rețeta citită și oferta în lucru; listele se recitesc de pe laptop cu scripturile din `plans/qa/laptop`.
+
+## Runde
+
+| Runda | Ce s-a arbitrat | Nota (cea mai mică din trei) | Ce urmează |
+|---|---|---|---|
+| R0 | aplicația veche (nota de pornire) | în lucru | — |

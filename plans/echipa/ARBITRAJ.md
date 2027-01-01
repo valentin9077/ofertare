@@ -16,19 +16,28 @@ Nota finală a unui arbitru = media ponderată a celor 8 criterii (ponderile în
 
 ### C1. Câte poziții primesc preț (20)
 Măsurat pe bancul de probă (listele reale de instalații ale lui Valentin) și separat pe oferta lui în lucru.
-Poziție = rând cu cantitate și unitate de măsură (titlurile și notele nu se numără).
+Poziție = rând cu cantitate și unitate de măsură (titlurile și notele nu se numără). Ce e poziție se stabilește dinainte,
+în banc, la fel pentru orice versiune — nu de aplicația arbitrată.
 - `p` = procentul pozițiilor cu preț pus automat din Deviz (se ia cea mai mică valoare dintre banc și oferta în lucru).
 - Nota = 10 dacă `p ≥ 90`; altfel `10 − (90 − p) × 0,5`.
 - Se raportează alături și procentul din pozițiile de manoperă (fără sume globale, transport, doar procurare) — informativ, nu intră în notă.
 
 ### C2. Prețurile sunt corecte (25)
-Eșantion orb de cel puțin 300 de prețuri puse automat (jumătate alese după valoare mare în ofertă, jumătate la întâmplare),
-judecat de fiecare arbitru: norma Deviz aleasă e aceeași lucrare, aceeași mărime/clasă, aceeași unitate?
+Eșantion orb de cel puțin 1.000 de prețuri puse automat, din care cel puțin 600 marcate „sigur” (jumătate alese după valoare mare
+în ofertă, jumătate la întâmplare, trase și pe familii de lucrări: țevi, armături, obiecte sanitare, tubulatură, echipamente,
+izolații, probe …). Eșantionul se trage din **listele ascunse** (vezi mai jos), pe care constructorii nu le-au văzut.
+Fiecare arbitru judecă rândul din listă față de textul normei, **fără să vadă** cât de sigură s-a declarat aplicația:
+aceeași lucrare, aceeași mărime/clasă, aceeași unitate?
 Un rând e greșit dacă cel puțin doi arbitri îl dau greșit; cu un singur vot se rezolvă pe textul normei și se notează în raport.
-- `e_s` = % greșite dintre prețurile marcate „sigur”; `e_v` = % greșite dintre cele marcate „de verificat”.
-- Nota = `10 − 1,0 × e_s − 0,1 × e_v`.
-- **Capcanele cunoscute** (`capcane.json`: boiler, perdea de aer, split, colector, manometru, grup electrogen, priză de aer ș.a.)
-  trebuie să treacă toate. Una picată ⇒ nota la C2 nu poate depăși 8.
+- `e_s` = limita de sus (95%) a procentului de greșeli dintre prețurile „sigur” (cu 0 greșeli din 600, limita e 0,5%);
+  `e_v` = procentul de greșeli dintre cele „de verificat”; `v` = cât la sută din valoarea în lei a eșantionului e pe rânduri greșite.
+- Nota = `10 − 2 × max(0, e_s − 0,5) − 0,1 × e_v − max(0, v − 1)`.
+- **Capcanele cunoscute** (`capcane.json`: boiler, perdea de aer, split, colector, manometru, grup electrogen, priză de aer ș.a.),
+  plus câteva capcane noi alese de arbitri la fiecare rundă, trebuie să treacă toate. Una picată ⇒ nota la C2 nu poate depăși 8.
+- **Poartă de precizie** (nu se compensează cu alte criterii): dacă procentul de greșeli la „sigur” trece de 1% sau o capcană
+  iese „sigur” cu normă greșită, runda e respinsă indiferent de medie.
+- Motorul de căutare se măsoară cu potrivirile verificate **ascunse** pentru rândul testat (altfel acordul e 100% din construcție).
+  Se raportează separat câte poziții sunt „sigur” și câte „de verificat”.
 
 ### C3. Dovada prețului (15)
 Pe 30 de prețuri alese la întâmplare, în aplicație: se văd codul normei, textul normei lângă rândul din listă, orele,
@@ -66,6 +75,14 @@ Nicio dată Deviz, listă sau dată de cont în repo ori pe Pages (căutare auto
 fără parolă nu se poate citi nimic din cont; copie de siguranță înainte de scrieri; ștergerea e protejată;
 ofertele existente se deschid cu aceleași sume.
 - Orice scurgere de date ⇒ nota 0 la C8 și runda e respinsă indiferent de medie. Restul cerințelor: −2 fiecare.
+
+## Liste ascunse și bare pe criterii
+
+- O cincime din listele reale (alese pe fișiere întregi) stă deoparte în `/home/claude/banc/ascuns/`: constructorii nu le deschid,
+  nu reglează nimic pe ele; doar arbitrii măsoară pe ele. C1 și C2 se dau pe listele ascunse.
+- Media de 9,9 nu ajunge singură: **niciun criteriu sub 9,5**, iar C2 și C8 au porți care resping runda.
+- Aprobarea finală cere și proba lui Valentin: o jumătate de oră pe telefonul lui, cu o listă adevărată. Ce îl încurcă pe el
+  se trece la C4 ca blocaj, oricât de bine ar fi ieșit testele automate.
 
 ## Ce predă fiecare arbitru (`runde/Rn/arbitru-k.md`)
 
