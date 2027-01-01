@@ -26,6 +26,23 @@ de pe laptop, arbitraj cu prag 9,9 și reluare până la notă.
 **Cum se reface bancul după o întrerupere:** se trag din cont (Supabase, proiectul aplicației) documentul `norme` al aplicației,
 normele din `bak.deviz_norme` cu rețeta citită și oferta în lucru; listele se recitesc de pe laptop cu scripturile din `plans/qa/laptop`.
 
+**Seara (continuare):**
+- Cercetarea e gata: `cercetare/potrivire.md` (motorul se scrie de mână, fără biblioteci; greul e alegerea între norme surori, deci reguli
+  pe câmpuri și abținere), `cercetare/aplicatie.md` (metoda de scris în fișierul primit e bună; la `.xls` vechi se pierd căsuțe azi și
+  se repară prin conversie completă; coloana „Preț unitar manoperă” și căsuțele de preț cu formulă sunt goluri de reparat; lucrul fără
+  internet nu e testat azi).
+- Bancul de liste refăcut: 395 de fișiere citite, 174 unice, 22.567 de poziții. Pentru constructori: 136 de fișiere, 18.868 de poziții.
+  Pentru arbitri, ținute deoparte: 38 de fișiere, 3.699 de poziții.
+- `PROIECT.md` (arhitect): fără unelte de build; aplicația nouă are spațiul ei în cont, din aplicația veche doar citește; prețul stă scris
+  în ofertă; motor în fir separat; depozit pe aparat; ofertele vechi cu aceleași sume.
+  Ținte de atingeri pe cele 8 sarcini: 7/8/7/2/6/2/3/3 (aplicația de azi: 11/30/18/3/13/9/3/3).
+- Constructori porniți (valul 1): motor, Excel 1:1, P0 unelte de probă, P1 date, P2 ușa către motor, P3 oferta și socotelile, P4 ofertele vechi.
+  Valul 2 (ecrane P5, P6 și probele P7) pornește după ce valul 1 predă.
+- Problemele de siguranță a datelor găsite de arhitect sunt în nota privată a echipei (nu în repo); două dintre ele cer hotărârea lui Valentin.
+- Hotărâri luate de șeful de echipă la întrebările arhitectului (Valentin le poate schimba): preț scris de el pe orice rând, marcat
+  „pus de tine” — da; adaosul, rotunjirea și condițiile de lucru dispar ca butoane, rămâne tariful pe oră al ofertei; tariful de pornire =
+  ținta lui pe zi de om ÷ 8, confirmat la prima deschidere; căsuța „lămurire” pe rând — da.
+
 ## Runde
 
 | Runda | Ce s-a arbitrat | Nota (cea mai mică din trei) | Ce urmează |
